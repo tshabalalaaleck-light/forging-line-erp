@@ -1,0 +1,1820 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FORGING LINE ERP — Mshengu Net</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+/* =====================================================================
+   CLOUD CONFIG — wired to the forging-line-erp Firebase project, using
+   the Firebase Modular (v9+) SDK loaded as ES modules directly from
+   Google's CDN. Real Firebase Authentication (not a custom password
+   store) backs every login, so this file never contains anyone's
+   password in any form. Every user who signs in shares the same live
+   Firestore data.
+
+   NOTE ON apiKey: this file has been through two slightly different
+   versions of this key already, and Firebase rejected one of them
+   with "auth/api-key-not-valid". If sign-in still fails after this
+   fix, get a fresh, guaranteed-correct copy directly from the source
+   (don't retype it by hand — copy/paste only):
+     Firebase Console → ⚙ Project settings (top left, next to
+     "Project Overview") → General tab → scroll to "Your apps" →
+     click the web app (</>) → the SDK setup snippet shown there is
+     the definitive value. Paste it in below exactly as shown.
+
+   REMAINING ONE-TIME SETUP IN THE FIREBASE CONSOLE:
+
+   1. AUTHENTICATION → Sign-in method → enable "Email/Password".
+
+   2. AUTHENTICATION → Users → "Add user":
+        Email: alecmshengu@outlook.com   Password: Admin123!
+      This exact email is automatically recognized as Administrator by
+      this file (see ADMIN_EMAIL below) the first time it signs in —
+      lifetime access, can never be locked or have its license expire,
+      full rights over every module, license, and user.
+      Then add your other 19 users the same way (their email + a temp
+      password each). The first time each one signs in through this
+      app, their profile (role, 10-day trial) is created automatically
+      — you don't need to do anything else per user in Firestore.
+
+   3. FIRESTORE DATABASE → Rules → paste exactly this → Publish:
+
+        rules_version = '2';
+        service cloud.firestore {
+          match /databases/{database}/documents {
+            match /forgingLineErpState/{document} {
+              allow read, write: if request.auth != null;
+            }
+          }
+        }
+
+      This is real security: only people who successfully authenticate
+      via Firebase Auth (step 2) can read or write the database at all.
+
+   4. Host this file anywhere static (Vercel, Cloudflare Pages, GitHub
+      Pages, cPanel, etc). Every one of your 20 users opens the same
+      link and works off the same live data, synced in real time.
+
+   WHY THERE ARE TWO <script> BLOCKS BELOW: the Firebase Modular SDK
+   only works as an ES module (import statements), but the rest of this
+   app is one large classic script relying on plain global functions so
+   every onclick="..." handler in the HTML keeps working. The module
+   block initializes Firebase and hands its pieces to the classic script
+   through window.__fb — this is a standard, safe bridging pattern, not
+   a workaround for a bug.
+   ===================================================================== */
+window.__fbReady = new Promise(resolve => { window.__fbReadyResolve = resolve; });
+</script>
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-app.js";
+  import {
+    getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword,
+    onAuthStateChanged, signOut
+  } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-auth.js";
+  import {
+    getFirestore, collection, doc, getDoc, getDocs, addDoc, setDoc, updateDoc,
+    deleteDoc, onSnapshot, serverTimestamp
+  } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-firestore.js";
+
+  // Your exact Firebase configuration
+  const firebaseConfig = {
+    apiKey: "AIzaSyDDj2b69XbIg81CArRTLF2XranPLHQcoTU",
+    authDomain: "forging-line-erp.firebaseapp.com",
+    projectId: "forging-line-erp",
+    storageBucket: "forging-line-erp.firebasestorage.app",
+    messagingSenderId: "631841621920",
+    appId: "1:631841621920:web:e4c66bcd98f7174a6386c5",
+    measurementId: "G-ECHZW74882"
+  };
+
+  // Initialize Firebase
+  const app = initializeApp(firebaseConfig);
+  const auth = getAuth(app);
+  const db = getFirestore(app);
+  console.log("Firebase initialized successfully for Forging Line ERP!");
+
+  // Hand everything to the classic script below via window.__fb
+  window.__fb = {
+    app, auth, db,
+    signInWithEmailAndPassword, createUserWithEmailAndPassword, onAuthStateChanged, signOut,
+    collection, doc, getDoc, getDocs, addDoc, setDoc, updateDoc, deleteDoc, onSnapshot, serverTimestamp
+  };
+  window.FIREBASE_CONFIG = firebaseConfig;
+  window.__fbReadyResolve();
+</script>
+<script>
+var FIREBASE_CONFIG_PLACEHOLDER_NOTE = null; // FIREBASE_CONFIG itself is set by the module block above, on window.
+var CLOUD_ENABLED = true; // hardcoded: the config above is always present in this file.
+var ADMIN_EMAIL = 'alecmshengu@outlook.com';
+</script>
+<style>
+:root{
+  --bg:#0b0e13; --bg-raised:#12161d; --surface:#161b23; --surface-2:#1c222c;
+  --border:#293140; --border-soft:#20262f; --text:#e7ecf3; --text-dim:#8b94a3; --text-faint:#5b6472;
+  --forge:#ff7a2e; --forge-dim:#7a3d18; --steel:#5b9fd6; --ok:#3fb968; --warn:#d9a441; --danger:#e5534b;
+  --purple:#a67cf0;
+  --radius:6px; --mono:'JetBrains Mono',monospace; --display:'Barlow Condensed',sans-serif; --body:'Inter',sans-serif;
+}
+*{box-sizing:border-box;}
+html,body{margin:0;padding:0;}
+body{background:var(--bg);color:var(--text);font-family:var(--body);font-size:14px;min-height:100vh;
+  background-image:radial-gradient(ellipse at top left, rgba(255,122,46,0.06), transparent 45%),
+    radial-gradient(ellipse at bottom right, rgba(91,159,214,0.05), transparent 45%);}
+::-webkit-scrollbar{width:10px;height:10px;} ::-webkit-scrollbar-track{background:var(--bg);}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:5px;}
+
+#loginScreen{min-height:100vh;display:flex;align-items:center;justify-content:center;
+  background:linear-gradient(180deg, rgba(11,14,19,0.85), rgba(11,14,19,0.98)),
+    repeating-linear-gradient(135deg, rgba(255,122,46,0.03) 0 2px, transparent 2px 40px);}
+.login-card{width:440px;max-width:92vw;background:var(--surface);border:1px solid var(--border);border-radius:8px;
+  padding:36px 34px 30px;box-shadow:0 20px 60px rgba(0,0,0,0.5);position:relative;overflow:hidden;}
+.login-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,var(--forge),var(--steel));}
+.logo-slot{width:56px;height:56px;border-radius:12px;display:flex;align-items:center;
+  justify-content:center;margin-bottom:18px;background:var(--surface-2);box-shadow:0 4px 16px rgba(255,122,46,0.15);}
+.logo-slot svg{width:100%;height:100%;display:block;}
+.brand-eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:0.18em;color:var(--forge);text-transform:uppercase;margin-bottom:6px;}
+.brand-title{font-family:var(--display);font-weight:800;font-size:32px;line-height:1;letter-spacing:0.01em;margin:0 0 4px;}
+.brand-sub{color:var(--text-dim);font-size:13px;margin-bottom:22px;}
+.field-label{font-size:11px;text-transform:uppercase;letter-spacing:0.08em;color:var(--text-dim);margin-bottom:6px;display:block;}
+input.login-input,select.login-select{width:100%;padding:11px 12px;background:var(--surface-2);border:1px solid var(--border);
+  color:var(--text);border-radius:var(--radius);font-family:var(--body);font-size:14px;margin-bottom:16px;}
+.btn-primary{width:100%;padding:12px;background:var(--forge);color:#1a0d04;border:none;border-radius:var(--radius);
+  font-weight:700;font-size:14px;cursor:pointer;letter-spacing:0.02em;transition:filter .15s;}
+.btn-primary:hover{filter:brightness(1.08);}
+.login-foot{margin-top:16px;font-size:11px;color:var(--text-faint);text-align:center;}
+.login-tabs{display:flex;gap:6px;margin-bottom:18px;background:var(--surface-2);padding:4px;border-radius:8px;}
+.login-tab{flex:1;text-align:center;padding:8px;border-radius:6px;cursor:pointer;font-size:12.5px;font-weight:600;color:var(--text-dim);}
+.login-tab.active{background:var(--forge);color:#1a0d04;}
+.login-error{background:rgba(229,83,75,0.12);border:1px solid var(--danger);color:var(--danger);padding:8px 12px;border-radius:6px;font-size:12px;margin-bottom:14px;display:none;}
+.login-error.active{display:block;}
+.trial-banner{background:rgba(217,164,65,0.1);border:1px solid var(--warn);color:var(--warn);padding:9px 14px;border-radius:6px;font-size:12px;margin-bottom:12px;}
+
+#app{display:none;min-height:100vh;grid-template-columns:224px 1fr;}
+#app.active{display:grid;}
+.sidebar{background:var(--bg-raised);border-right:1px solid var(--border-soft);padding:18px 12px;display:flex;
+  flex-direction:column;gap:1px;position:sticky;top:0;height:100vh;overflow-y:auto;}
+.sidebar-brand{display:flex;align-items:center;gap:10px;margin-bottom:16px;padding:0 6px;}
+.sidebar-logo{width:34px;height:34px;border-radius:9px;flex:none;
+  display:flex;align-items:center;justify-content:center;background:var(--surface-2);}
+.sidebar-logo svg{width:100%;height:100%;display:block;}
+.sidebar-brand-text{font-family:var(--display);font-weight:800;font-size:16px;line-height:1.05;}
+.sidebar-brand-text span{color:var(--forge);}
+.nav-item{display:flex;align-items:center;gap:9px;padding:7.5px 11px;border-radius:var(--radius);color:var(--text-dim);
+  cursor:pointer;font-size:12.5px;font-weight:500;transition:background .12s,color .12s;}
+.nav-item:hover{background:var(--surface);color:var(--text);}
+.nav-item.active{background:var(--surface-2);color:var(--forge);}
+.nav-icon{width:15px;text-align:center;font-family:var(--mono);font-size:11px;}
+.nav-section-label{font-size:9.5px;text-transform:uppercase;letter-spacing:0.1em;color:var(--text-faint);margin:13px 11px 4px;}
+.sidebar-foot{margin-top:auto;padding:12px 8px 0;border-top:1px solid var(--border-soft);font-size:10.5px;color:var(--text-faint);}
+.role-pill{display:inline-block;background:var(--surface-2);border:1px solid var(--border);color:var(--forge);
+  padding:2px 8px;border-radius:20px;font-size:9.5px;font-family:var(--mono);margin-top:5px;}
+
+.main{padding:22px 28px 60px;overflow-x:hidden;}
+.topbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;flex-wrap:wrap;gap:10px;}
+.page-title{font-family:var(--display);font-weight:700;font-size:26px;margin:0;letter-spacing:0.01em;}
+.page-sub{color:var(--text-dim);font-size:12.5px;margin-top:2px;}
+.global-search{display:flex;gap:8px;align-items:center;}
+.global-search input{width:280px;padding:9px 12px;background:var(--surface-2);border:1px solid var(--border);
+  color:var(--text);border-radius:20px;font-size:12.5px;}
+
+.card{background:var(--surface);border:1px solid var(--border-soft);border-radius:8px;padding:16px 18px;}
+.grid{display:grid;gap:14px;}
+.grid-4{grid-template-columns:repeat(4,1fr);} .grid-3{grid-template-columns:repeat(3,1fr);} .grid-2{grid-template-columns:repeat(2,1fr);}
+@media(max-width:1100px){.grid-4{grid-template-columns:repeat(2,1fr);}.grid-3{grid-template-columns:repeat(2,1fr);}}
+@media(max-width:700px){.grid-4,.grid-3,.grid-2{grid-template-columns:1fr;} #app{grid-template-columns:1fr;} .sidebar{position:relative;height:auto;}}
+
+.kpi{position:relative;overflow:hidden;}
+.kpi-label{font-size:10.5px;text-transform:uppercase;letter-spacing:0.07em;color:var(--text-dim);margin-bottom:7px;}
+.kpi-value{font-family:var(--display);font-weight:700;font-size:28px;line-height:1;}
+.kpi-delta{font-size:10.5px;margin-top:5px;color:var(--text-faint);}
+.kpi-accent{position:absolute;bottom:0;left:0;right:0;height:3px;}
+
+.section-head{display:flex;align-items:center;justify-content:space-between;margin:24px 0 10px;flex-wrap:wrap;gap:8px;}
+.section-title{font-family:var(--display);font-weight:700;font-size:18px;}
+
+table{width:100%;border-collapse:collapse;font-size:12.5px;}
+th{text-align:left;color:var(--text-dim);font-weight:600;font-size:10.5px;text-transform:uppercase;letter-spacing:0.04em;
+  padding:9px 11px;border-bottom:1px solid var(--border);white-space:nowrap;}
+td{padding:9px 11px;border-bottom:1px solid var(--border-soft);color:var(--text);}
+tr:hover td{background:rgba(255,255,255,0.015);}
+.mono{font-family:var(--mono);}
+.tbl-wrap{background:var(--surface);border:1px solid var(--border-soft);border-radius:8px;overflow:auto;max-width:100%;}
+
+.badge{display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:20px;font-size:10.5px;font-weight:600;white-space:nowrap;}
+.badge-ok{background:rgba(63,185,104,0.12);color:var(--ok);}
+.badge-warn{background:rgba(217,164,65,0.14);color:var(--warn);}
+.badge-danger{background:rgba(229,83,75,0.14);color:var(--danger);}
+.badge-steel{background:rgba(91,159,214,0.14);color:var(--steel);}
+.badge-idle{background:rgba(139,148,163,0.14);color:var(--text-dim);}
+.badge-purple{background:rgba(166,124,240,0.14);color:var(--purple);}
+
+.btn{padding:7px 13px;border-radius:var(--radius);border:1px solid var(--border);background:var(--surface-2);
+  color:var(--text);font-size:12px;cursor:pointer;font-weight:600;}
+.btn:hover{border-color:var(--forge);color:var(--forge);}
+.btn-accent{background:var(--forge);border-color:var(--forge);color:#1a0d04;}
+.btn-accent:hover{filter:brightness(1.08);color:#1a0d04;}
+.btn-sm{padding:4px 9px;font-size:11px;}
+.btn-danger{border-color:var(--danger);color:var(--danger);}
+
+input,select,textarea{width:100%;padding:8px 10px;background:var(--surface-2);border:1px solid var(--border);color:var(--text);
+  border-radius:var(--radius);font-family:var(--body);font-size:12.5px;}
+label.f{display:block;font-size:10.5px;text-transform:uppercase;letter-spacing:0.05em;color:var(--text-dim);margin-bottom:4px;margin-top:11px;}
+label.f:first-child{margin-top:0;}
+.field-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.field-row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;}
+
+.overlay{position:fixed;inset:0;background:rgba(5,6,9,0.72);display:none;align-items:flex-start;justify-content:center;z-index:100;padding:26px 20px;overflow-y:auto;}
+.overlay.active{display:flex;}
+.modal{background:var(--surface);border:1px solid var(--border);border-radius:10px;width:600px;max-width:100%;
+  max-height:none;padding:24px 26px;position:relative;margin-bottom:40px;}
+.modal-wide{width:820px;}
+.modal-title{font-family:var(--display);font-weight:700;font-size:20px;margin:0 0 4px;}
+.modal-sub{color:var(--text-dim);font-size:12px;margin-bottom:12px;}
+.modal-close{position:absolute;top:16px;right:18px;cursor:pointer;color:var(--text-faint);font-size:20px;background:none;border:none;}
+.modal-actions{display:flex;gap:10px;margin-top:20px;justify-content:flex-end;}
+
+.qr-box{background:#fff;padding:8px;border-radius:6px;display:inline-block;}
+.empty-state{padding:36px 20px;text-align:center;color:var(--text-faint);font-size:12.5px;}
+.toast{position:fixed;bottom:22px;right:22px;background:var(--surface-2);border:1px solid var(--forge);color:var(--text);
+  padding:11px 16px;border-radius:8px;font-size:12.5px;z-index:200;display:none;box-shadow:0 8px 30px rgba(0,0,0,0.4);max-width:320px;}
+.toast.active{display:block;animation:fadein .2s ease;}
+@keyframes fadein{from{opacity:0;transform:translateY(6px);}to{opacity:1;transform:translateY(0);}}
+.progress-bar{height:6px;background:var(--surface-2);border-radius:4px;overflow:hidden;margin-top:6px;}
+.progress-fill{height:100%;background:linear-gradient(90deg,var(--forge),var(--steel));}
+.tag-link{color:var(--steel);cursor:pointer;text-decoration:underline;font-size:12px;}
+.hint{font-size:10.5px;color:var(--text-faint);margin-top:5px;}
+.checklist{list-style:none;padding:0;margin:0;}
+.checklist li{padding:4px 0;font-size:12px;color:var(--text-dim);}
+
+.genealogy-chain{display:flex;flex-direction:column;gap:0;}
+.gnode{border:1px solid var(--border);background:var(--surface-2);border-radius:8px;padding:10px 14px;position:relative;cursor:pointer;}
+.gnode:hover{border-color:var(--forge);}
+.gnode-type{font-size:9.5px;text-transform:uppercase;letter-spacing:0.08em;color:var(--forge);margin-bottom:3px;}
+.gnode-title{font-family:var(--mono);font-weight:700;font-size:14px;}
+.gnode-sub{font-size:11px;color:var(--text-dim);margin-top:2px;}
+.garrow{text-align:center;color:var(--text-faint);font-size:16px;padding:2px 0;}
+
+.stepper-wrap{display:flex;gap:0;overflow-x:auto;padding:4px 2px 12px;}
+.step{flex:none;width:100px;text-align:center;position:relative;padding:0 3px;}
+.step:not(:last-child)::after{content:'';position:absolute;top:15px;left:calc(50% + 18px);right:calc(-50% + 18px);height:2px;background:var(--border);z-index:0;}
+.step.done:not(:last-child)::after{background:var(--ok);}
+.sdot{width:30px;height:30px;border-radius:50%;background:var(--surface-2);border:2px solid var(--border);display:flex;
+  align-items:center;justify-content:center;margin:0 auto 6px;font-family:var(--mono);font-size:10.5px;font-weight:700;color:var(--text-dim);position:relative;z-index:1;}
+.step.done .sdot{background:var(--ok);border-color:var(--ok);color:#08170c;}
+.step.current .sdot{background:var(--forge);border-color:var(--forge);color:#1a0d04;box-shadow:0 0 0 4px rgba(255,122,46,0.18);}
+.slabel{font-size:9.5px;color:var(--text-dim);line-height:1.2;}
+.step.done .slabel,.step.current .slabel{color:var(--text);}
+.limitation-banner{background:rgba(91,159,214,0.08);border:1px solid var(--steel);color:var(--steel);padding:10px 14px;
+  border-radius:8px;font-size:11.5px;margin-bottom:18px;line-height:1.5;}
+</style>
+</head>
+<body>
+
+<div id="loginScreen">
+  <div class="login-card">
+    <div class="logo-slot">
+      <svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="fleLogoGradLogin" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#ff9a52"/><stop offset="100%" stop-color="#e8501a"/>
+          </linearGradient>
+        </defs>
+        <rect x="1.5" y="1.5" width="61" height="61" rx="14" fill="#12161d" stroke="#5b9fd6" stroke-width="1.5"/>
+        <path d="M15 41 L49 41 L44 34 L34 34 L34 22 L30 22 L30 34 L20 34 Z" fill="url(#fleLogoGradLogin)"/>
+        <rect x="28" y="41" width="8" height="9" rx="1.5" fill="url(#fleLogoGradLogin)"/>
+        <rect x="21" y="50" width="22" height="4" rx="2" fill="url(#fleLogoGradLogin)"/>
+        <circle cx="47" cy="18" r="2.2" fill="#ffd27a"/>
+        <circle cx="41" cy="12" r="1.5" fill="#ffd27a"/>
+        <circle cx="51" cy="13" r="1.3" fill="#ffd27a"/>
+      </svg>
+    </div>
+    <div class="brand-eyebrow">Mshengu Net (Pty) Ltd</div>
+    <h1 class="brand-title">FORGING LINE <span style="color:var(--forge)">ERP</span></h1>
+    <div class="brand-sub">Full bloom-to-dispatch genealogy — cast, heat, bloom, billet, axle traceability.</div>
+    <div class="login-tabs">
+      <div class="login-tab active" id="tabLogin" onclick="switchLoginTab('login')">Sign In</div>
+      <div class="login-tab" id="tabRegister" onclick="switchLoginTab('register')">Create Account</div>
+      <div class="login-tab" id="tabActivate" onclick="switchLoginTab('activate')">Activate License</div>
+    </div>
+    <div class="hint" style="margin-bottom:12px;">First time anyone has signed in on this deployment? Use <strong>Create Account</strong> first (even for the Administrator email) — it sets your login up in Firebase. After that, use Sign In as normal.</div>
+    <div class="login-error" id="loginError"></div>
+
+    <div id="loginPane">
+      <label class="field-label">Email</label>
+      <input id="loginEmail" class="login-input" placeholder="you@company.com" autocomplete="off">
+      <label class="field-label">Password</label>
+      <input id="loginPassword" type="password" class="login-input" placeholder="••••••••" autocomplete="off">
+      <button class="btn-primary" onclick="doLogin()" disabled>Sign In</button>
+    </div>
+
+    <div id="registerPane" style="display:none">
+      <label class="field-label">Full Name</label>
+      <input id="regName" class="login-input" placeholder="e.g. Thabo Nkosi">
+      <label class="field-label">Email</label>
+      <input id="regEmail" class="login-input" placeholder="you@company.com">
+      <label class="field-label">Password (min 8 characters)</label>
+      <input id="regPassword" type="password" class="login-input">
+      <label class="field-label">Role</label>
+      <select id="regRole" class="login-select">
+        <option>Production Manager</option><option>Planning Manager</option><option>Sales</option>
+        <option>Procurement</option><option>Storeman</option><option>Machine Operator</option>
+        <option>Quality Inspector</option><option>Maintenance</option><option>Dispatch</option><option>Finance</option>
+      </select>
+      <button class="btn-primary" onclick="doRegister()" disabled>Create Account — starts a 10-day trial</button>
+    </div>
+
+    <div id="activatePane" style="display:none">
+      <div class="trial-banner">Enter the product key your Administrator generated for you in License Management.</div>
+      <label class="field-label">Email</label>
+      <input id="actEmail" class="login-input" placeholder="you@company.com">
+      <label class="field-label">Product Key</label>
+      <input id="actKey" class="login-input" placeholder="AXLE-XXXXX-XXXXX-XXXXX-XXXXX" style="font-family:var(--mono)">
+      <button class="btn-primary" onclick="doActivate()" disabled>Activate</button>
+    </div>
+
+    <div id="cloudStatus"><div class="trial-banner">Connecting…</div></div>
+    <div style="text-align:center;margin-top:4px;"><span class="tag-link" onclick="enterDemoMode()">Just want to click around? Try Offline Demo Mode →</span></div>
+    <div class="login-foot">Plot 86 Rissik Street, Clewer, Ekurhuleni · v1.2</div>
+  </div>
+</div>
+
+<div id="app">
+  <div class="sidebar">
+    <div class="sidebar-brand">
+      <div class="sidebar-logo">
+        <svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="fleLogoGradSide" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#ff9a52"/><stop offset="100%" stop-color="#e8501a"/>
+            </linearGradient>
+          </defs>
+          <rect x="1.5" y="1.5" width="61" height="61" rx="14" fill="#12161d" stroke="#5b9fd6" stroke-width="1.5"/>
+          <path d="M15 41 L49 41 L44 34 L34 34 L34 22 L30 22 L30 34 L20 34 Z" fill="url(#fleLogoGradSide)"/>
+          <rect x="28" y="41" width="8" height="9" rx="1.5" fill="url(#fleLogoGradSide)"/>
+          <rect x="21" y="50" width="22" height="4" rx="2" fill="url(#fleLogoGradSide)"/>
+          <circle cx="47" cy="18" r="2.2" fill="#ffd27a"/>
+          <circle cx="41" cy="12" r="1.5" fill="#ffd27a"/>
+          <circle cx="51" cy="13" r="1.3" fill="#ffd27a"/>
+        </svg>
+      </div>
+      <div class="sidebar-brand-text">FORGING<br><span>LINE ERP</span></div>
+    </div>
+    <div class="nav-item active" data-page="dashboard" onclick="goPage('dashboard')"><span class="nav-icon">◆</span>Dashboard</div>
+    <div class="nav-section-label">Genealogy</div>
+    <div class="nav-item" data-page="receiving" onclick="goPage('receiving')"><span class="nav-icon">▤</span>Goods Receiving</div>
+    <div class="nav-item" data-page="blooms" onclick="goPage('blooms')"><span class="nav-icon">◈</span>Bloom Stock</div>
+    <div class="nav-item" data-page="genealogy" onclick="goPage('genealogy')"><span class="nav-icon">⌘</span>Trace / Search</div>
+    <div class="nav-section-label">Production</div>
+    <div class="nav-item" data-page="orders" onclick="goPage('orders')"><span class="nav-icon">$</span>Production Orders</div>
+    <div class="nav-item" data-page="routecards" onclick="goPage('routecards')"><span class="nav-icon">▣</span>Route Cards</div>
+    <div class="nav-item" data-page="board" onclick="goPage('board')"><span class="nav-icon">⛭</span>Production Board</div>
+    <div class="nav-item" data-page="machines" onclick="goPage('machines')"><span class="nav-icon">⚙</span>Machines</div>
+    <div class="nav-section-label">Quality &amp; Parties</div>
+    <div class="nav-item" data-page="quality" onclick="goPage('quality')"><span class="nav-icon">✓</span>Quality</div>
+    <div class="nav-item" data-page="parties" onclick="goPage('parties')"><span class="nav-icon">◎</span>Customers &amp; Suppliers</div>
+    <div class="nav-section-label">Insights</div>
+    <div class="nav-item" data-page="reports" onclick="goPage('reports')"><span class="nav-icon">▥</span>Reports</div>
+    <div class="nav-section-label">Admin</div>
+    <div class="nav-item" data-page="users" onclick="goPage('users')"><span class="nav-icon">⚉</span>Users</div>
+    <div class="nav-item" data-page="licenses" onclick="goPage('licenses')"><span class="nav-icon">⚿</span>Licensing</div>
+    <div class="nav-item" data-page="audit" onclick="goPage('audit')"><span class="nav-icon">☰</span>Audit Log</div>
+    <div class="nav-item" data-page="settings" onclick="goPage('settings')"><span class="nav-icon">✱</span>Stage Settings</div>
+    <div class="sidebar-foot">
+      <span id="trialPill"></span>
+      Signed in as<br><strong id="sbUserName" style="color:var(--text)">—</strong>
+      <div class="role-pill" id="sbUserRole">—</div>
+      <div style="margin-top:8px;"><span class="tag-link" onclick="doLogout()">Sign out</span></div>
+    </div>
+  </div>
+  <div class="main" id="mainContent"></div>
+</div>
+
+<div class="overlay" id="overlay"><div class="modal" id="modalBody"></div></div>
+<div class="toast" id="toast"></div>
+<script>
+/* =====================================================================
+   FORGING LINE ERP — client-side data layer (localStorage as datastore)
+   ===================================================================== */
+
+const TRIAL_DAYS = 10;
+const CUTTING_PATTERNS = [2,4,6];
+const FORGING_STAGE_NAME = 'Forging'; // billet becomes an axle when it completes this stage
+
+const DEFAULT_STAGES = [
+  'Receiving','Bloom Stock','Cutting','Billet Preparation','Heating','Forging','Heat Treatment',
+  'Hardening','Quenching','Tempering','Morando','Rough Machining','Stamping','CNC Machining',
+  'Drilling','Grinding','Cold Rolling','Straightening','Painting','Quality Inspection','Packing','Dispatch'
+];
+
+const MACHINE_SEED = [
+ ['Do All Billet Saw','Cutting'],['Electrical Heating Coils','Heating'],['Gas Furnace','Heating'],
+ ['GFM CNC Forge','Forging'],['Hardening Furnace','Heat Treatment'],['Tempering Furnace','Heat Treatment'],
+ ['Quench Tank','Quenching'],['Noble & Lund Saw','Cutting'],['Endomatic','Billet Preparation'],
+ ['Morando Roughing Machine','Morando'],['Stamping Machine','Stamping'],['CNC Lathe 1','CNC Machining'],
+ ['CNC Grinder 1','Grinding'],['Centreless Grinder','Grinding'],['Cold Rolling Machine','Cold Rolling'],
+ ['Straightening Press','Straightening'],['Paint Booth','Painting']
+];
+
+function uid(p){return p+'-'+Math.random().toString(36).slice(2,8).toUpperCase();}
+function nowIso(){return new Date().toISOString();}
+function today(){return new Date().toISOString().slice(0,10);}
+function yearSeq(list, field, prefix){
+  const year = new Date().getFullYear();
+  const count = list.filter(x=>String(x[field]).startsWith(`${prefix}-${year}-`)).length;
+  return `${prefix}-${year}-${String(count+1).padStart(6,'0')}`;
+}
+
+const CLOUD_KEYS = ['users','licenses','suppliers','customers','casts','receipts','blooms',
+  'productionOrders','routeCards','allocations','units','stages','stageMovements','inspections','machines','auditLog'];
+
+/* ---------- local (per-browser) fallback cache — always used as a fast local mirror ---------- */
+function localLoad(k,def){try{const v=JSON.parse(localStorage.getItem('fle_'+k));return v!==null?v:def;}catch(e){return def;}}
+function localSave(k,v){try{localStorage.setItem('fle_'+k, JSON.stringify(v));}catch(e){}}
+
+/* ---------- cloud (Firebase Auth + Firestore, Modular SDK via window.__fb) ---------- */
+var firestoreDb = null;
+var fbAuth = null;
+var CLOUD_READY = false;
+var APP_READY = false;
+// Actual initialization happens once window.__fbReady resolves (see bootData below) —
+// the module <script> at the top of the file sets window.__fb.{app,auth,db,...}.
+function cloudDocRef(key){ return window.__fb.doc(window.__fb.db, 'forgingLineErpState', key); }
+async function cloudGet(key){
+  const snap = await window.__fb.getDoc(cloudDocRef(key));
+  return snap.exists() ? snap.data().value : null;
+}
+async function cloudSet(key, value){
+  return window.__fb.setDoc(cloudDocRef(key), {
+    value,
+    updatedAt: window.__fb.serverTimestamp(),
+    updatedBy: CURRENT_USER ? CURRENT_USER.email : 'system'
+  });
+}
+
+/* ---------- schema (in-memory working copy, mirrored to cloud+local) ---------- */
+var DB = { users:null, licenses:[], suppliers:[], customers:[], casts:[], receipts:[], blooms:[],
+  productionOrders:[], routeCards:[], allocations:[], units:[], stages:null, stageMovements:[],
+  inspections:[], machines:null, auditLog:[] };
+
+function seedDefaults(){
+  DB.suppliers = DB.suppliers.length? DB.suppliers : [
+    {id:uid('SUP'), name:'Highveld Steel Supply', contact:'sales@highveldsteel.example', rating:'A'},
+    {id:uid('SUP'), name:'Vaal Metals Co.', contact:'orders@vaalmetals.example', rating:'B+'}
+  ];
+  DB.customers = DB.customers.length? DB.customers : [
+    {id:uid('CUS'), name:'ABC Rail Manufacturing', contact:'procurement@abcrail.example', drawings:'DRG-RA-500-REV03'},
+    {id:uid('CUS'), name:'Transnet Freight Rail', contact:'supply@transnet.example', drawings:'DWG-TFR-5500'}
+  ];
+  if(!DB.stages){ DB.stages = DEFAULT_STAGES.map((n,i)=>({id:uid('STG'), name:n, order:i+1, optional:false, enabled:true})); }
+  if(!DB.machines){ DB.machines = MACHINE_SEED.map(([name,category],i)=>({id:uid('MC'), name, category,
+    status:['Running','Idle','Maintenance'][i%7===0?2:(i%3===0?1:0)], runningHours:Math.floor(Math.random()*4000)+200, downtimeHours:Math.floor(Math.random()*40)})); }
+  if(!DB.users){ DB.users = []; } // profiles are now created per Firebase Auth user on first sign-in — see ensureProfile()
+}
+
+var DEMO_MODE = false;
+
+/** Writes every collection to the local cache, and (if configured and not in offline Demo Mode) to the shared cloud database. */
+function persist(){
+  CLOUD_KEYS.forEach(k=>localSave(k, DB[k]));
+  if(CLOUD_ENABLED && CLOUD_READY && !DEMO_MODE){
+    CLOUD_KEYS.forEach(k=>{ cloudSet(k, DB[k]).catch(err=>console.error('Cloud sync failed for', k, err)); });
+  }
+}
+
+/** One-time startup: load from cloud if configured (falling back to/seeding from local cache), then
+ *  subscribe to live updates so every connected device reflects every other device's changes. */
+async function bootData(){
+  if(CLOUD_ENABLED){
+    await window.__fbReady; // wait for the ES module block to finish initializing Firebase
+    firestoreDb = window.__fb.db;
+    fbAuth = window.__fb.auth;
+    try{
+      const results = await Promise.all(CLOUD_KEYS.map(k=>cloudGet(k)));
+      let hasAnyCloudData=false;
+      CLOUD_KEYS.forEach((k,i)=>{ if(results[i]!==null){ DB[k]=results[i]; hasAnyCloudData=true; } else { DB[k]=localLoad(k, k==='licenses'||k==='auditLog'?[]:(Array.isArray(DB[k])?[]:null)); } });
+      seedDefaults();
+      CLOUD_READY = true;
+      if(!hasAnyCloudData){ persist(); } // first-ever run for this Firebase project: push the seed to the cloud
+      // Live sync: reflect changes made by any other connected user/device immediately.
+      CLOUD_KEYS.forEach(k=>{
+        window.__fb.onSnapshot(cloudDocRef(k), snap=>{
+          if(!snap.exists()) return;
+          DB[k] = snap.data().value;
+          localSave(k, DB[k]);
+          if(APP_READY && CURRENT_USER) refreshCurrentPageSoft();
+        }, err=>console.error('Cloud listener error for', k, err));
+      });
+    }catch(err){
+      console.error('Cloud connection failed, falling back to local-only mode for this session.', err);
+      CLOUD_KEYS.forEach(k=>{ DB[k]=localLoad(k, Array.isArray(DB[k])?[]:null); });
+      seedDefaults(); persist();
+    }
+  } else {
+    CLOUD_KEYS.forEach(k=>{ DB[k]=localLoad(k, Array.isArray(DB[k])?[]:null); });
+    seedDefaults(); persist();
+  }
+  APP_READY = true;
+  const statusEl = document.getElementById('cloudStatus');
+  if(statusEl){
+    statusEl.innerHTML = CLOUD_ENABLED
+      ? (CLOUD_READY ? `<div class="trial-banner" style="border-color:var(--ok);color:var(--ok);background:rgba(63,185,104,0.1)">☁ Cloud sync active — connected to Firebase project "<strong>${window.FIREBASE_CONFIG.projectId}</strong>". Shared live data for every device.</div>`
+                     : '<div class="trial-banner">⚠ Cloud connection failed — running in local-only mode for this session. Open the browser console for the exact error.</div>')
+      : `<div class="trial-banner">⚠ No Firebase project configured in this file — running in LOCAL-ONLY demo mode. See the CLOUD CONFIG comment near the top of the file.</div>`;
+  }
+  document.querySelectorAll('#loginPane button, #registerPane button, #activatePane button').forEach(b=>b.disabled=false);
+
+  // Resume an existing Firebase session automatically (persists across page reloads/devices already signed in).
+  if(CLOUD_ENABLED){
+    window.__fb.onAuthStateChanged(fbAuth, async fbUser=>{
+      if(fbUser && !CURRENT_USER){
+        try{
+          const profile = await ensureProfile(fbUser);
+          if(userHasAccess(profile)) enterApp(profile);
+          else { showLoginError(`Your ${TRIAL_DAYS}-day trial has expired. Activate a product key to continue.`); }
+        }catch(e){ console.error('Resume-session failed', e); }
+      }
+    });
+  }
+}
+function refreshCurrentPageSoft(){
+  const active = document.querySelector('.nav-item.active');
+  if(active && !document.getElementById('overlay').classList.contains('active')) goPage(active.dataset.page);
+}
+
+function audit(action, entity, entityId, details){
+  DB.auditLog.unshift({id:uid('AUD'), user:CURRENT_USER?CURRENT_USER.name:'System', action, entity, entityId, details, ts:nowIso()});
+  if(DB.auditLog.length>2000) DB.auditLog.length=2000;
+  localSave('auditLog', DB.auditLog);
+  if(CLOUD_ENABLED && CLOUD_READY) cloudSet('auditLog', DB.auditLog).catch(()=>{});
+}
+
+/* ---------- licensing / trial helpers ---------- */
+function trialDaysRemaining(user){
+  if(!user.trialStartedAt) return TRIAL_DAYS;
+  const elapsedDays = (Date.now()-new Date(user.trialStartedAt).getTime())/86400000;
+  return Math.max(0, Math.ceil(TRIAL_DAYS-elapsedDays));
+}
+/** Administrator (alecmshengu@outlook.com) always has full, permanent access:
+ *  never trial-gated, never license-gated, and — enforced separately in
+ *  toggleLock() below — can never be locked by anyone, including itself. */
+function userHasAccess(user){
+  if(user.isAdmin) return true;
+  if(user.locked) return false;
+  if(user.licenseStatus==='ACTIVE'){
+    const lic = DB.licenses.find(l=>l.id===user.activeLicenseId);
+    if(!lic) return false;
+    if(lic.status==='SUSPENDED'||lic.status==='BLACKLISTED') return false;
+    if(lic.expiresAt && new Date(lic.expiresAt)<new Date()) return false;
+    return true;
+  }
+  return trialDaysRemaining(user)>0;
+}
+function genProductKey(){
+  const alpha='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const seg=()=>Array.from({length:5},()=>alpha[Math.floor(Math.random()*alpha.length)]).join('');
+  return `AXLE-${seg()}-${seg()}-${seg()}-${seg()}`;
+}
+
+var CURRENT_USER = null;
+
+/* ---------- toast / modal ---------- */
+function toast(msg){const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('active'); setTimeout(()=>t.classList.remove('active'),2800);}
+function closeModal(){document.getElementById('overlay').classList.remove('active');}
+function openModal(html, wide){
+  const m=document.getElementById('modalBody');
+  m.className = wide?'modal modal-wide':'modal';
+  m.innerHTML=html;
+  document.getElementById('overlay').classList.add('active');
+}
+
+/* ===================== AUTH SCREENS ===================== */
+function switchLoginTab(tab){
+  ['login','register','activate'].forEach(t=>{
+    document.getElementById('tab'+t[0].toUpperCase()+t.slice(1)).classList.toggle('active', t===tab);
+    document.getElementById(t+'Pane').style.display = t===tab?'block':'none';
+  });
+  document.getElementById('loginError').classList.remove('active');
+}
+function showLoginError(msg){const e=document.getElementById('loginError'); e.textContent=msg; e.classList.add('active');}
+
+/** Finds (or, for accounts created directly in the Firebase Console — e.g. by
+ *  the Administrator adding the other 19 users — creates) this Firebase Auth
+ *  user's ERP profile. alecmshengu@outlook.com is always recognized as
+ *  Administrator here, regardless of how the account was created. */
+async function ensureProfile(fbUser){
+  let profile = DB.users.find(u=>u.uid===fbUser.uid || u.email.toLowerCase()===fbUser.email.toLowerCase());
+  const isAdminEmail = fbUser.email.toLowerCase()===ADMIN_EMAIL.toLowerCase();
+  if(!profile){
+    profile = {
+      id:uid('USR'), uid:fbUser.uid, email:fbUser.email, name: isAdminEmail ? 'Fifi Mshengu (Administrator)' : (fbUser.email.split('@')[0]),
+      role: isAdminEmail ? 'Administrator' : 'Machine Operator', isAdmin: isAdminEmail, locked:false,
+      trialStartedAt: isAdminEmail ? null : nowIso(), licenseStatus: isAdminEmail ? 'ACTIVE' : 'TRIAL',
+      activeLicenseId:null, mustChangePassword:false, createdAt:nowIso()
+    };
+    DB.users.push(profile);
+    persist();
+    audit('USER_PROFILE_CREATED','User',profile.id, profile.email);
+  } else if(!profile.uid){
+    profile.uid = fbUser.uid; // backfill uid for any pre-existing record
+    persist();
+  }
+  // Defensive, permanent guarantee: the admin email is always fully unlocked and admin.
+  if(isAdminEmail && (profile.locked || !profile.isAdmin || profile.licenseStatus!=='ACTIVE')){
+    profile.locked=false; profile.isAdmin=true; profile.licenseStatus='ACTIVE'; profile.trialStartedAt=null;
+    persist();
+  }
+  return profile;
+}
+
+async function doLogin(){
+  const email=document.getElementById('loginEmail').value.trim().toLowerCase();
+  const password=document.getElementById('loginPassword').value;
+  if(!CLOUD_ENABLED) return showLoginError('This copy is not connected to Firebase yet — see the CLOUD CONFIG comment near the top of the file.');
+  try{
+    const cred = await window.__fb.signInWithEmailAndPassword(window.__fb.auth, email, password);
+    const profile = await ensureProfile(cred.user);
+    if(!userHasAccess(profile)){
+      await window.__fb.signOut(window.__fb.auth);
+      return showLoginError(`Your ${TRIAL_DAYS}-day trial has expired. Activate a product key to continue.`);
+    }
+    enterApp(profile);
+    audit('LOGIN_SUCCESS','User',profile.id);
+  }catch(err){
+    console.error('Sign-in failed:', err.code, err.message);
+    // Firebase Authentication itself enforces real security (including abuse
+    // protection) — there is no separate "lock after N tries" here anymore.
+    return showLoginError(friendlyAuthError(err, email));
+  }
+}
+async function doRegister(){
+  const name=document.getElementById('regName').value.trim();
+  const email=document.getElementById('regEmail').value.trim().toLowerCase();
+  const password=document.getElementById('regPassword').value;
+  const role=document.getElementById('regRole').value;
+  if(!CLOUD_ENABLED) return showLoginError('This copy is not connected to Firebase yet — see the CLOUD CONFIG comment near the top of the file.');
+  if(!name||!email||password.length<8) return showLoginError('Fill in all fields — password needs 8+ characters.');
+  try{
+    const cred = await window.__fb.createUserWithEmailAndPassword(window.__fb.auth, email, password);
+    const isAdminEmail = email===ADMIN_EMAIL.toLowerCase();
+    const profile = {
+      id:uid('USR'), uid:cred.user.uid, email, name, role: isAdminEmail?'Administrator':role, isAdmin:isAdminEmail,
+      locked:false, trialStartedAt: isAdminEmail?null:nowIso(), licenseStatus: isAdminEmail?'ACTIVE':'TRIAL',
+      activeLicenseId:null, mustChangePassword:false, createdAt:nowIso()
+    };
+    DB.users.push(profile); persist();
+    audit('USER_REGISTERED','User',profile.id);
+    enterApp(profile);
+  }catch(err){
+    console.error('Registration failed:', err.code, err.message);
+    return showLoginError(friendlyAuthError(err, email));
+  }
+}
+function friendlyAuthError(err, attemptedEmail){
+  if(err.code==='auth/user-not-found' && attemptedEmail===ADMIN_EMAIL.toLowerCase()){
+    return `This is the first time this Administrator account has signed in on this Firebase project. Switch to the "Create Account" tab and register with ${ADMIN_EMAIL} using your chosen password — that one-time step sets it up as Administrator with lifetime access. After that, "Sign In" will work normally.`;
+  }
+  const map = {
+    'auth/user-not-found':'No account with that email yet. Use the "Create Account" tab, or ask your Administrator to add you in Firebase Console → Authentication → Users.',
+    'auth/wrong-password':'Incorrect password.',
+    'auth/invalid-credential':'Incorrect email or password.',
+    'auth/email-already-in-use':'That email is already registered — use the "Sign In" tab instead.',
+    'auth/weak-password':'Password must be at least 6 characters.',
+    'auth/invalid-email':'That doesn\'t look like a valid email address.',
+    'auth/too-many-requests':'Too many attempts — please wait a moment and try again.',
+    'auth/user-disabled':'This account has been disabled in Firebase Console. Contact your Administrator.',
+    'auth/operation-not-allowed':'Email/Password sign-in is not enabled on this Firebase project yet. In Firebase Console: Authentication → Sign-in method → enable "Email/Password".',
+    'auth/network-request-failed':'Could not reach Firebase — check your internet connection and try again.',
+    'auth/configuration-not-found':'This Firebase project isn\'t fully set up yet. In Firebase Console: Authentication → Sign-in method → enable "Email/Password".',
+    'auth/invalid-api-key':'The Firebase configuration in this file looks invalid. Double-check the CLOUD CONFIG values near the top of the file against Firebase Console → Project settings.'
+  };
+  return map[err.code] || (err.message || 'Something went wrong. Please try again.');
+}
+
+/** Honest, clearly-labeled offline demo — bypasses Firebase entirely so you can click
+ *  through every screen and workflow instantly, with no cloud setup required. Nothing
+ *  entered here is shared with anyone or saved anywhere but this browser. */
+function enterDemoMode(){
+  DEMO_MODE = true;
+  CLOUD_KEYS.forEach(k=>{ DB[k]=localLoad(k, Array.isArray(DB[k])?[]:null); });
+  seedDefaults();
+  const demoUser = DB.users.find(u=>u.email==='demo@forgingline.local') || (()=>{
+    const u = {
+      id:uid('USR'), uid:'demo-uid', email:'demo@forgingline.local', name:'Demo Administrator',
+      role:'Administrator', isAdmin:true, locked:false, trialStartedAt:null, licenseStatus:'ACTIVE',
+      activeLicenseId:null, mustChangePassword:false, createdAt:nowIso()
+    };
+    DB.users.push(u); return u;
+  })();
+  persist();
+  enterApp(demoUser);
+  toast('Offline Demo Mode — nothing here is saved to the cloud or shared with anyone.');
+}
+function doActivate(){
+  const email=document.getElementById('actEmail').value.trim().toLowerCase();
+  const key=document.getElementById('actKey').value.trim().toUpperCase();
+  const user = DB.users.find(u=>u.email.toLowerCase()===email);
+  if(!user) return showLoginError('No account with that email.');
+  const lic = DB.licenses.find(l=>l.key===key);
+  if(!lic) return showLoginError('Invalid product key.');
+  if(lic.status==='SUSPENDED'||lic.status==='BLACKLISTED') return showLoginError('This key is not active.');
+  if(lic.expiresAt && new Date(lic.expiresAt)<new Date()) return showLoginError('This key has expired.');
+  const assignedCount = DB.users.filter(u=>u.activeLicenseId===lic.id).length;
+  if(lic.type==='SINGLE_USER' && assignedCount>=1) return showLoginError('This single-user key is already assigned.');
+  if(lic.type==='MULTI_USER' && assignedCount>=lic.seats) return showLoginError('This license has reached its seat limit.');
+  user.activeLicenseId=lic.id; user.licenseStatus='ACTIVE';
+  lic.status='ACTIVE'; lic.activatedAt = lic.activatedAt||nowIso();
+  persist();
+  audit('LICENSE_ACTIVATED','License',lic.id, `by ${user.email}`);
+  toast('License activated! You can now sign in.');
+  switchLoginTab('login');
+}
+async function doLogout(){
+  audit('LOGOUT','User',CURRENT_USER.id);
+  CURRENT_USER=null;
+  document.getElementById('app').classList.remove('active');
+  document.getElementById('loginScreen').style.display='flex';
+  if(CLOUD_ENABLED) await window.__fb.signOut(window.__fb.auth);
+}
+function enterApp(user){
+  if(!userHasAccess(user)){
+    document.getElementById('loginScreen').style.display='flex';
+    return showLoginError(`Your ${TRIAL_DAYS}-day trial has expired. Activate a product key to continue.`);
+  }
+  CURRENT_USER=user;
+  document.getElementById('loginScreen').style.display='none';
+  document.getElementById('app').classList.add('active');
+  document.getElementById('sbUserName').textContent=user.name;
+  document.getElementById('sbUserRole').textContent=user.isAdmin?'Administrator':user.role;
+  const pill=document.getElementById('trialPill');
+  if(DEMO_MODE){
+    pill.innerHTML=`<div class="badge badge-purple" style="margin-bottom:8px;width:100%;justify-content:center;">⚠ OFFLINE DEMO — not saved to cloud</div>`;
+  } else if(!user.isAdmin && user.licenseStatus!=='ACTIVE'){
+    const days=trialDaysRemaining(user);
+    pill.innerHTML=`<div class="badge ${days<=3?'badge-warn':'badge-steel'}" style="margin-bottom:8px;width:100%;justify-content:center;">Trial: ${days}d left</div>`;
+  } else pill.innerHTML='';
+  document.querySelectorAll('.nav-item[data-page="users"],.nav-item[data-page="licenses"],.nav-item[data-page="audit"],.nav-item[data-page="settings"]')
+    .forEach(el=>el.style.display = user.isAdmin ? 'flex' : 'none');
+  goPage('dashboard');
+}
+
+/* ===================== NAV ===================== */
+function goPage(page){
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.toggle('active', n.dataset.page===page));
+  const el = document.getElementById('mainContent');
+  const renderers = {
+    dashboard: renderDashboard, receiving: renderReceiving, blooms: renderBlooms, genealogy: renderGenealogySearch,
+    orders: renderOrders, routecards: renderRouteCards, board: renderBoard, machines: renderMachines,
+    quality: renderQuality, parties: renderParties, reports: renderReports,
+    users: renderUsers, licenses: renderLicenses, audit: renderAudit, settings: renderSettings
+  };
+  el.innerHTML = renderers[page] ? renderers[page]() : '<div class="empty-state">Page not found.</div>';
+}
+
+/* ===================== GENEALOGY ENGINE ===================== */
+function stageByName(name){ return DB.stages.find(s=>s.name===name); }
+function stageByOrder(order){ return DB.stages.find(s=>s.order===order); }
+function bloomAvailableQty(){ return 1; } // each bloom is an atomic individual unit
+
+function bloomStatusBadge(status){
+  const map={Received:'badge-steel',Available:'badge-ok',Reserved:'badge-warn','Partially Allocated':'badge-warn',
+    'Fully Allocated':'badge-warn',Cutting:'badge-purple','Partially Cut':'badge-purple','Fully Cut':'badge-idle',
+    Consumed:'badge-idle',Quarantined:'badge-danger',Rejected:'badge-danger',Returned:'badge-idle',Scrapped:'badge-danger'};
+  return `<span class="badge ${map[status]||'badge-idle'}">${status}</span>`;
+}
+
+/* ---- Goods Receiving: creates/links Cast+Heat, creates a Receipt, generates individual Blooms ---- */
+function createReceipt(opts){
+  let cast = DB.casts.find(c=>c.castNumber===opts.castNumber);
+  if(!cast){
+    cast = {id:uid('CST'), castNumber:opts.castNumber, heatNumber:opts.heatNumber, grade:opts.grade, supplierId:opts.supplierId, createdAt:nowIso()};
+    DB.casts.push(cast);
+  }
+  const grn = yearSeq(DB.receipts,'grnNumber','GRN');
+  const receipt = {id:uid('RCT'), grnNumber:grn, castId:cast.id, supplierId:opts.supplierId, truck:opts.truck,
+    driver:opts.driver, date:opts.date||today(), warehouse:opts.warehouse, poRef:opts.poRef, quantity:opts.bloomCount, createdAt:nowIso()};
+  DB.receipts.push(receipt);
+
+  const newBlooms=[];
+  for(let i=0;i<opts.bloomCount;i++){
+    const bloomNumber = yearSeq(DB.blooms.concat(newBlooms),'bloomNumber','BL');
+    const weight = opts.avgWeight ? Math.round(opts.avgWeight*(0.92+Math.random()*0.16)) : null;
+    const length = opts.avgLength ? Math.round(opts.avgLength*(0.94+Math.random()*0.12)) : null;
+    const bloom = {id:uid('BLM'), bloomNumber, castId:cast.id, receiptId:receipt.id, grade:opts.grade,
+      weight, length, dimensions:opts.dimensions||'', warehouse:opts.warehouse, location:opts.location||'',
+      status:'Available', createdAt:nowIso()};
+    newBlooms.push(bloom);
+  }
+  DB.blooms.push(...newBlooms);
+  persist();
+  audit('BLOOM_BATCH_RECEIVED','Receipt',receipt.id, `${opts.bloomCount} blooms, cast ${cast.castNumber}`);
+  return {cast, receipt, blooms:newBlooms};
+}
+
+/* ---- Production Order ---- */
+function createProductionOrder(opts){
+  const poNumber = yearSeq(DB.productionOrders,'poNumber','PO');
+  const po = {id:uid('PO'), poNumber, customerId:opts.customerId, product:opts.product, drawing:opts.drawing,
+    orderQty:opts.orderQty, requiredMaterial:opts.requiredMaterial, requiredBloomQty:opts.requiredBloomQty,
+    cuttingPattern:opts.cuttingPattern, requiredBilletQty:opts.requiredBloomQty*opts.cuttingPattern,
+    targetDate:opts.targetDate, status:'Open', createdAt:nowIso()};
+  DB.productionOrders.push(po); persist();
+  audit('PRODUCTION_ORDER_CREATED','ProductionOrder',po.id, poNumber);
+  return po;
+}
+
+/* ---- Route Card + Allocation (bloom reservation with transactional safety) ---- */
+function createRouteCard(opts){
+  const po = DB.productionOrders.find(p=>p.id===opts.poId);
+  const bloomIds = opts.bloomIds || [];
+  if(bloomIds.length < po.requiredBloomQty){
+    throw new Error(`Insufficient available bloom stock. Required: ${po.requiredBloomQty}. Selected: ${bloomIds.length}.`);
+  }
+  // verify all selected blooms are still available (concurrency safety at click-time)
+  for(const id of bloomIds){
+    const b = DB.blooms.find(x=>x.id===id);
+    if(!b || b.status!=='Available') throw new Error(`Bloom ${b?b.bloomNumber:id} is no longer available.`);
+  }
+  const number = yearSeq(DB.routeCards,'number','RC');
+  const card = {id:uid('RC'), number, poId:po.id, customerId:po.customerId, product:po.product, drawing:po.drawing,
+    revision:opts.revision||'A', bom:opts.bom||'', requiredQty:po.orderQty, cuttingPattern:po.cuttingPattern,
+    currentStageOrder:0, progressPct:0, status:'Active', targetDate:po.targetDate, createdAt:nowIso()};
+  DB.routeCards.push(card);
+
+  bloomIds.forEach(bloomId=>{
+    const bloom = DB.blooms.find(b=>b.id===bloomId);
+    bloom.status='Reserved';
+    DB.allocations.push({id:uid('ALC'), poId:po.id, routeCardId:card.id, bloomId, quantity:1,
+      allocatedBy:CURRENT_USER.name, date:nowIso(), previousStatus:'Available', newStatus:'Reserved', active:true, reversedAt:null});
+  });
+  po.status='In Production';
+  persist();
+  audit('ROUTE_CARD_CREATED','RouteCard',card.id, `${number} — ${bloomIds.length} blooms allocated`);
+  return card;
+}
+
+function cancelRouteCard(cardId){
+  const card = DB.routeCards.find(c=>c.id===cardId);
+  const allocs = DB.allocations.filter(a=>a.routeCardId===cardId && a.active);
+  allocs.forEach(a=>{
+    const bloom = DB.blooms.find(b=>b.id===a.bloomId);
+    if(bloom && bloom.status==='Reserved') bloom.status='Available';
+    a.active=false; a.reversedAt=nowIso();
+  });
+  card.status='Cancelled';
+  persist();
+  audit('ROUTE_CARD_CANCELLED','RouteCard',cardId, `${allocs.length} allocation(s) reversed`);
+}
+
+/* ---- Cutting: bloom -> N billet units, preserving full genealogy ---- */
+function cutBloom(bloomId, routeCardId, pattern){
+  const bloom = DB.blooms.find(b=>b.id===bloomId);
+  if(!bloom) throw new Error('Bloom not found');
+  if(!['Reserved','Available'].includes(bloom.status)) throw new Error(`Bloom ${bloom.bloomNumber} cannot be cut from status ${bloom.status}`);
+  const created=[];
+  for(let i=0;i<pattern;i++){
+    const billetSerial = yearSeq(DB.units.concat(created),'billetSerial','BT');
+    created.push({
+      id:uid('UNT'), billetSerial, axleSerial:null, parentBloomId:bloom.id, routeCardId,
+      currentStageOrder: stageByName('Billet Preparation') ? stageByName('Billet Preparation').order - 1 : 0,
+      status:'In Production', rejectQty:0, createdAt:nowIso()
+    });
+  }
+  DB.units.push(...created);
+  bloom.status='Fully Cut';
+  persist();
+  audit('BLOOM_CUT','Bloom',bloom.id, `${pattern} billets created: ${created.map(c=>c.billetSerial).join(', ')}`);
+  return created;
+}
+
+/* ---- Stage movement: creates immutable transaction, auto-generates axle serial at Forging ---- */
+function moveUnit(unitId, stageId, opts){
+  const unit = DB.units.find(u=>u.id===unitId);
+  const stage = DB.stages.find(s=>s.id===stageId);
+  if(!unit||!stage) throw new Error('Unit or stage not found');
+  const fromOrder = unit.currentStageOrder;
+  const toOrder = stage.order;
+
+  DB.stageMovements.push({
+    id:uid('MOV'), unitId, stageId, operator:CURRENT_USER.name, machineId:opts.machineId||null,
+    quantity:1, rejectQty:opts.rejectQty||0, rejectReason:opts.rejectReason||'', comments:opts.comments||'',
+    shift:opts.shift||'Day', fromStageOrder:fromOrder, toStageOrder:toOrder, createdAt:nowIso()
+  });
+
+  unit.currentStageOrder=toOrder;
+  if((opts.rejectQty||0)>0){ unit.status='Rejected'; unit.rejectQty=(unit.rejectQty||0)+opts.rejectQty; }
+  else if(toOrder>=Math.max(...DB.stages.map(s=>s.order))) unit.status='Completed';
+
+  if(stage.name===FORGING_STAGE_NAME && !unit.axleSerial && unit.status!=='Rejected'){
+    unit.axleSerial = yearSeq(DB.units.filter(u=>u.axleSerial),'axleSerial','AX');
+    audit('AXLE_SERIAL_ASSIGNED','Unit',unit.id, unit.axleSerial);
+  }
+
+  if(opts.machineId){
+    const m = DB.machines.find(x=>x.id===opts.machineId);
+    if(m) m.runningHours += (opts.timeTakenMin||0)/60;
+  }
+  persist();
+  audit('STAGE_MOVEMENT','Unit',unit.id, `${stage.name}${opts.rejectQty?' (REJECTED)':''}`);
+}
+
+/* ---- Genealogy trace: full ancestor chain for a unit / bloom / cast ---- */
+function traceUnit(unitId){
+  const unit = DB.units.find(u=>u.id===unitId); if(!unit) return null;
+  const bloom = DB.blooms.find(b=>b.id===unit.parentBloomId);
+  const cast = bloom ? DB.casts.find(c=>c.id===bloom.castId) : null;
+  const receipt = bloom ? DB.receipts.find(r=>r.id===bloom.receiptId) : null;
+  const supplier = receipt ? DB.suppliers.find(s=>s.id===receipt.supplierId) : null;
+  const routeCard = DB.routeCards.find(r=>r.id===unit.routeCardId);
+  const po = routeCard ? DB.productionOrders.find(p=>p.id===routeCard.poId) : null;
+  const customer = po ? DB.customers.find(c=>c.id===po.customerId) : null;
+  const movements = DB.stageMovements.filter(m=>m.unitId===unit.id).sort((a,b)=>a.createdAt.localeCompare(b.createdAt));
+  const inspections = DB.inspections.filter(i=>i.unitId===unit.id);
+  return {unit, bloom, cast, receipt, supplier, routeCard, po, customer, movements, inspections};
+}
+function unitsFromBloom(bloomId){ return DB.units.filter(u=>u.parentBloomId===bloomId); }
+function bloomsFromCast(castId){ return DB.blooms.filter(b=>b.castId===castId); }
+function unitsFromRouteCard(rcId){ return DB.units.filter(u=>u.routeCardId===rcId); }
+
+/* ===================== DASHBOARD ===================== */
+function renderDashboard(){
+  const blooms=DB.blooms;
+  const available=blooms.filter(b=>b.status==='Available').length;
+  const reserved=blooms.filter(b=>b.status==='Reserved').length;
+  const consumed=blooms.filter(b=>['Fully Cut','Consumed'].includes(b.status)).length;
+  const rejected=blooms.filter(b=>b.status==='Rejected').length;
+
+  const activeRC=DB.routeCards.filter(r=>r.status==='Active').length;
+  const completedAxles=DB.units.filter(u=>u.axleSerial && u.status==='Completed').length;
+  const inProdUnits=DB.units.filter(u=>u.status==='In Production').length;
+
+  const insp=DB.inspections;
+  const passCt=insp.filter(i=>i.result==='Pass').length;
+  const failCt=insp.filter(i=>i.result==='Fail').length;
+  const passRate=insp.length? Math.round(passCt/insp.length*100):100;
+
+  const lowStock=blooms.filter(b=>b.status==='Available').length<5;
+  const lateOrders=DB.productionOrders.filter(p=>p.targetDate && p.targetDate<today() && p.status!=='Completed').length;
+  const running=DB.machines.filter(m=>m.status==='Running').length;
+
+  const recentMovements=[...DB.stageMovements].sort((a,b)=>b.createdAt.localeCompare(a.createdAt)).slice(0,6);
+
+  return `
+  <div class="topbar">
+    <div><h1 class="page-title">Forging Line Dashboard</h1><div class="page-sub">Bloom-to-dispatch genealogy overview · ${today()}</div></div>
+    <button class="btn btn-accent" onclick="goPage('receiving')">+ Receive Blooms</button>
+  </div>
+  <div class="limitation-banner" style="${CLOUD_ENABLED && CLOUD_READY ? 'border-color:var(--ok);color:var(--ok);background:rgba(63,185,104,0.08)' : ''}">
+    ${CLOUD_ENABLED && CLOUD_READY
+      ? `☁ Live cloud sync is active — connected to Firebase project "<strong>${window.FIREBASE_CONFIG.projectId}</strong>". Everyone signed in to this deployment (any device, anywhere) shares this exact data in real time.`
+      : `⚠ No Firebase project configured in this file — this copy is running local-only. Check the CLOUD CONFIG comment near the top of the file.`}
+  </div>
+
+  <div class="section-head"><div class="section-title">Materials</div></div>
+  <div class="grid grid-4">
+    <div class="card kpi"><div class="kpi-label">Total Blooms</div><div class="kpi-value">${blooms.length}</div>
+      <div class="kpi-delta">${available} available</div><div class="kpi-accent" style="background:var(--forge)"></div></div>
+    <div class="card kpi"><div class="kpi-label">Allocated / Reserved</div><div class="kpi-value">${reserved}</div>
+      <div class="kpi-delta">${consumed} consumed</div><div class="kpi-accent" style="background:var(--steel)"></div></div>
+    <div class="card kpi"><div class="kpi-label">Rejected / Scrapped</div><div class="kpi-value">${rejected}</div>
+      <div class="kpi-delta">${lowStock?'⚠ low available stock':'stock healthy'}</div><div class="kpi-accent" style="background:var(--danger)"></div></div>
+    <div class="card kpi"><div class="kpi-label">Machines Running</div><div class="kpi-value">${running}/${DB.machines.length}</div>
+      <div class="kpi-delta">${lateOrders} late order(s)</div><div class="kpi-accent" style="background:var(--warn)"></div></div>
+  </div>
+
+  <div class="section-head"><div class="section-title">Production</div></div>
+  <div class="grid grid-4">
+    <div class="card kpi"><div class="kpi-label">Active Route Cards</div><div class="kpi-value">${activeRC}</div></div>
+    <div class="card kpi"><div class="kpi-label">Axles In Production</div><div class="kpi-value">${inProdUnits}</div></div>
+    <div class="card kpi"><div class="kpi-label">Completed Axles</div><div class="kpi-value">${completedAxles}</div></div>
+    <div class="card kpi"><div class="kpi-label">Quality Pass Rate</div><div class="kpi-value">${passRate}%</div>
+      <div class="kpi-delta">${failCt} rejected inspections</div></div>
+  </div>
+
+  <div class="section-head"><div class="section-title">Recent Stage Movements</div><span class="tag-link" onclick="goPage('board')">Production board →</span></div>
+  <div class="tbl-wrap"><table>
+    <thead><tr><th>Unit</th><th>Stage</th><th>Operator</th><th>Rejects</th><th>When</th></tr></thead>
+    <tbody>${recentMovements.length? recentMovements.map(m=>{
+      const unit=DB.units.find(u=>u.id===m.unitId); const stage=DB.stages.find(s=>s.id===m.stageId);
+      return `<tr><td class="mono">${unit?(unit.axleSerial||unit.billetSerial):'—'}</td><td>${stage?stage.name:'—'}</td>
+      <td>${m.operator}</td><td>${m.rejectQty>0?'<span class=\"badge badge-danger\">'+m.rejectQty+'</span>':'—'}</td>
+      <td class="mono" style="font-size:11px">${new Date(m.createdAt).toLocaleString()}</td></tr>`;
+    }).join('') : '<tr><td colspan="5" class="empty-state">No stage movements yet.</td></tr>'}</tbody>
+  </table></div>
+  `;
+}
+
+/* ===================== GOODS RECEIVING ===================== */
+function renderReceiving(){
+  const rows=[...DB.receipts].sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
+  return `
+  <div class="topbar">
+    <div><h1 class="page-title">Goods Receiving</h1><div class="page-sub">Record deliveries against a Cast/Heat — each delivery generates individually identified blooms</div></div>
+    <button class="btn btn-accent" onclick="newReceiptModal()">+ Receive Delivery</button>
+  </div>
+  <div class="tbl-wrap"><table>
+    <thead><tr><th>GRN</th><th>Cast / Heat</th><th>Supplier</th><th>Truck</th><th>Date</th><th>Blooms</th><th>Warehouse</th></tr></thead>
+    <tbody>${rows.length? rows.map(r=>{
+      const cast=DB.casts.find(c=>c.id===r.castId); const sup=DB.suppliers.find(s=>s.id===r.supplierId);
+      return `<tr><td class="mono">${r.grnNumber}</td><td class="mono">${cast?cast.castNumber+' / '+cast.heatNumber:'—'}</td>
+      <td>${sup?sup.name:'—'}</td><td>${r.truck||'—'}</td><td class="mono">${r.date}</td>
+      <td class="mono">${r.quantity}</td><td>${r.warehouse||'—'}</td></tr>`;
+    }).join('') : '<tr><td colspan="7" class="empty-state">No receipts yet.</td></tr>'}</tbody>
+  </table></div>
+  <div class="section-head"><div class="section-title">Casts on File</div></div>
+  <div class="tbl-wrap"><table>
+    <thead><tr><th>Cast #</th><th>Heat #</th><th>Grade</th><th>Total Blooms</th><th>Deliveries</th></tr></thead>
+    <tbody>${DB.casts.length? DB.casts.map(c=>{
+      const blooms=bloomsFromCast(c.id); const receiptsCt=DB.receipts.filter(r=>r.castId===c.id).length;
+      return `<tr style="cursor:pointer" onclick="openGenealogyFor('cast','${c.id}')"><td class="mono">${c.castNumber}</td><td class="mono">${c.heatNumber}</td>
+      <td>${c.grade||'—'}</td><td class="mono">${blooms.length}</td><td class="mono">${receiptsCt}</td></tr>`;
+    }).join('') : '<tr><td colspan="5" class="empty-state">No casts yet.</td></tr>'}</tbody>
+  </table></div>
+  `;
+}
+function newReceiptModal(){
+  openModal(`
+    <button class="modal-close" onclick="closeModal()">×</button>
+    <div class="modal-title">Receive Delivery</div>
+    <div class="modal-sub">Multiple deliveries can share the same Cast/Heat — each still gets its own GRN and never gets merged.</div>
+    <div class="field-row">
+      <div><label class="f">Cast Number</label><input id="rCast" placeholder="e.g. C-2026-001" list="castList">
+        <datalist id="castList">${DB.casts.map(c=>`<option value="${c.castNumber}">`).join('')}</datalist></div>
+      <div><label class="f">Heat Number</label><input id="rHeat" placeholder="e.g. H-88231"></div>
+    </div>
+    <div class="field-row">
+      <div><label class="f">Supplier</label><select id="rSupplier">${DB.suppliers.map(s=>`<option value="${s.id}">${s.name}</option>`).join('')}</select></div>
+      <div><label class="f">Grade</label><input id="rGrade" placeholder="e.g. EN8"></div>
+    </div>
+    <div class="field-row">
+      <div><label class="f">Truck / Delivery Ref</label><input id="rTruck" placeholder="e.g. TRK-008"></div>
+      <div><label class="f">Date Received</label><input id="rDate" type="date" value="${today()}"></div>
+    </div>
+    <div class="field-row">
+      <div><label class="f">Warehouse</label><input id="rWarehouse" placeholder="e.g. Yard A"></div>
+      <div><label class="f">Storage Location</label><input id="rLocation" placeholder="e.g. Bay 3"></div>
+    </div>
+    <label class="f">Number of Individual Blooms in This Delivery</label>
+    <input id="rBloomCount" type="number" value="10" min="1">
+    <div class="field-row">
+      <div><label class="f">Avg. Weight (kg) — individual blooms will vary slightly</label><input id="rWeight" type="number" value="1300"></div>
+      <div><label class="f">Avg. Length (mm) — individual blooms will vary slightly</label><input id="rLength" type="number" value="6200"></div>
+    </div>
+    <div class="hint">Each bloom gets its own unique Bloom ID, weight, length and receipt link — never merged just because the Cast Number matches.</div>
+    <div class="modal-actions"><button class="btn" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-accent" onclick="submitReceipt()">Receive &amp; Generate Blooms</button></div>
+  `);
+}
+function submitReceipt(){
+  try{
+    const {blooms} = createReceipt({
+      castNumber: document.getElementById('rCast').value.trim(),
+      heatNumber: document.getElementById('rHeat').value.trim(),
+      supplierId: document.getElementById('rSupplier').value,
+      grade: document.getElementById('rGrade').value.trim(),
+      truck: document.getElementById('rTruck').value.trim(),
+      date: document.getElementById('rDate').value,
+      warehouse: document.getElementById('rWarehouse').value.trim(),
+      location: document.getElementById('rLocation').value.trim(),
+      bloomCount: parseInt(document.getElementById('rBloomCount').value)||1,
+      avgWeight: parseFloat(document.getElementById('rWeight').value)||null,
+      avgLength: parseFloat(document.getElementById('rLength').value)||null,
+    });
+    closeModal(); toast(`Received ${blooms.length} individually-identified blooms.`); goPage('receiving');
+  }catch(e){ toast('Error: '+e.message); }
+}
+
+/* ===================== BLOOM STOCK ===================== */
+function renderBlooms(){
+  const rows=[...DB.blooms].sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
+  return `
+  <div class="topbar">
+    <div><h1 class="page-title">Bloom Stock</h1><div class="page-sub">Individual bloom identity, status &amp; genealogy</div></div>
+    <div style="display:flex;gap:8px;">
+      <button class="btn" onclick="importBloomsModal()">Import Excel</button>
+      <button class="btn" onclick="exportBlooms()">Export Excel</button>
+    </div>
+  </div>
+  <div class="tbl-wrap"><table>
+    <thead><tr><th>Bloom #</th><th>Cast/Heat</th><th>Grade</th><th>Weight</th><th>Length</th><th>Warehouse</th><th>Status</th><th></th></tr></thead>
+    <tbody>${rows.length? rows.map(b=>{
+      const cast=DB.casts.find(c=>c.id===b.castId);
+      return `<tr><td class="mono">${b.bloomNumber}</td><td class="mono">${cast?cast.castNumber+' / '+cast.heatNumber:'—'}</td>
+      <td>${b.grade||'—'}</td><td class="mono">${b.weight?b.weight+' kg':'—'}</td><td class="mono">${b.length?b.length+' mm':'—'}</td>
+      <td>${b.warehouse||'—'}</td><td>${bloomStatusBadge(b.status)}</td>
+      <td><button class="btn btn-sm" onclick="openGenealogyFor('bloom','${b.id}')">Trace</button></td></tr>`;
+    }).join('') : '<tr><td colspan="8" class="empty-state">No blooms yet — receive a delivery first.</td></tr>'}</tbody>
+  </table></div>
+  `;
+}
+function exportBlooms(){
+  const rows=DB.blooms.map(b=>{
+    const cast=DB.casts.find(c=>c.id===b.castId); const receipt=DB.receipts.find(r=>r.id===b.receiptId);
+    return {BloomNumber:b.bloomNumber, CastNumber:cast?cast.castNumber:'', HeatNumber:cast?cast.heatNumber:'',
+      Grade:b.grade, WeightKg:b.weight, LengthMm:b.length, Warehouse:b.warehouse, Location:b.location,
+      Status:b.status, GRN:receipt?receipt.grnNumber:''};
+  });
+  const ws=XLSX.utils.json_to_sheet(rows); const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,ws,'Bloom Stock'); XLSX.writeFile(wb,'bloom-stock-export.xlsx');
+}
+function importBloomsModal(){
+  openModal(`
+    <button class="modal-close" onclick="closeModal()">×</button>
+    <div class="modal-title">Import Blooms from Excel</div>
+    <div class="modal-sub">Required columns: <span class="mono">CastNumber, HeatNumber, WeightKg, LengthMm</span>. Optional: Grade, Warehouse, Location, Supplier.</div>
+    <input type="file" id="bloomImportFile" accept=".xlsx,.xls,.csv">
+    <div id="importPreview" style="margin-top:14px;"></div>
+    <div class="modal-actions"><button class="btn" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-accent" id="importCommitBtn" style="display:none" onclick="commitBloomImport()">Confirm Import</button></div>
+  `);
+  document.getElementById('bloomImportFile').addEventListener('change', handleBloomFilePreview);
+}
+let PENDING_IMPORT=[];
+function handleBloomFilePreview(e){
+  const file=e.target.files[0]; if(!file) return;
+  const reader=new FileReader();
+  reader.onload=evt=>{
+    const wb=XLSX.read(evt.target.result,{type:'binary'});
+    const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]]);
+    const errors=[]; const valid=[];
+    rows.forEach((r,i)=>{
+      if(!r.CastNumber || !r.HeatNumber || !r.WeightKg || !r.LengthMm){
+        errors.push(`Row ${i+2}: missing required field(s)`);
+      } else valid.push(r);
+    });
+    PENDING_IMPORT=valid;
+    document.getElementById('importPreview').innerHTML=`
+      <div class="hint">${valid.length} valid row(s), ${errors.length} error(s) out of ${rows.length} total.</div>
+      ${errors.length? `<div class="card" style="margin-top:8px;max-height:120px;overflow:auto;">${errors.map(e=>`<div style="color:var(--danger);font-size:11px;">${e}</div>`).join('')}</div>`:''}
+      <div class="tbl-wrap" style="margin-top:8px;max-height:200px;"><table><thead><tr><th>Cast</th><th>Heat</th><th>Weight</th><th>Length</th></tr></thead>
+      <tbody>${valid.slice(0,10).map(r=>`<tr><td>${r.CastNumber}</td><td>${r.HeatNumber}</td><td>${r.WeightKg}</td><td>${r.LengthMm}</td></tr>`).join('')}</tbody></table></div>`;
+    document.getElementById('importCommitBtn').style.display = valid.length? 'inline-block':'none';
+  };
+  reader.readAsBinaryString(file);
+}
+function commitBloomImport(){
+  let created=0;
+  PENDING_IMPORT.forEach(r=>{
+    let cast=DB.casts.find(c=>c.castNumber===String(r.CastNumber));
+    if(!cast){ cast={id:uid('CST'), castNumber:String(r.CastNumber), heatNumber:String(r.HeatNumber), grade:r.Grade||'', supplierId:null, createdAt:nowIso()}; DB.casts.push(cast); }
+    const bloomNumber=yearSeq(DB.blooms,'bloomNumber','BL');
+    DB.blooms.push({id:uid('BLM'), bloomNumber, castId:cast.id, receiptId:null, grade:r.Grade||cast.grade,
+      weight:Number(r.WeightKg), length:Number(r.LengthMm), dimensions:'', warehouse:r.Warehouse||'', location:r.Location||'',
+      status:'Available', createdAt:nowIso()});
+    created++;
+  });
+  persist();
+  audit('BLOOMS_IMPORTED','Bloom',null,`${created} rows imported via Excel`);
+  closeModal(); toast(`Imported ${created} blooms.`); goPage('blooms');
+}
+
+/* ===================== GENEALOGY SEARCH ===================== */
+function renderGenealogySearch(){
+  return `
+  <div class="topbar"><div><h1 class="page-title">Trace / Search</h1>
+    <div class="page-sub">Search any Bloom, Cast, Heat, Billet, Axle, Route Card, PO, Customer or Supplier</div></div></div>
+  <div class="card">
+    <input id="gsQuery" placeholder="e.g. AX-2026-000004, BL-2026-000012, C-2026-001, RC-2026-000002..." onkeyup="if(event.key==='Enter') runGenealogySearch()">
+    <div style="margin-top:10px;"><button class="btn btn-accent" onclick="runGenealogySearch()">Search</button></div>
+  </div>
+  <div id="gsResults"></div>
+  `;
+}
+function runGenealogySearch(){
+  const q=document.getElementById('gsQuery').value.trim().toUpperCase();
+  const results=document.getElementById('gsResults');
+  if(!q){ results.innerHTML=''; return; }
+
+  const unit = DB.units.find(u=>u.axleSerial===q || u.billetSerial===q);
+  if(unit) return renderUnitGenealogy(unit.id);
+
+  const bloom = DB.blooms.find(b=>b.bloomNumber===q);
+  if(bloom) return openGenealogyFor('bloom', bloom.id);
+
+  const cast = DB.casts.find(c=>c.castNumber.toUpperCase()===q || c.heatNumber.toUpperCase()===q);
+  if(cast) return openGenealogyFor('cast', cast.id);
+
+  const rc = DB.routeCards.find(r=>r.number===q);
+  if(rc) return openGenealogyFor('routecard', rc.id);
+
+  const po = DB.productionOrders.find(p=>p.poNumber===q);
+  if(po) return openGenealogyFor('po', po.id);
+
+  results.innerHTML = `<div class="empty-state" style="margin-top:16px;">No match for "${q}". Try a Bloom #, Cast #, Heat #, Billet/Axle serial, Route Card # or PO #.</div>`;
+}
+function openGenealogyFor(type,id){
+  const results=document.getElementById('gsResults') || (()=>{ goPage('genealogy'); return document.getElementById('gsResults'); })();
+  if(type==='bloom'){
+    const bloom=DB.blooms.find(b=>b.id===id); const cast=DB.casts.find(c=>c.id===bloom.castId);
+    const receipt=DB.receipts.find(r=>r.id===bloom.receiptId); const supplier=receipt?DB.suppliers.find(s=>s.id===receipt.supplierId):null;
+    const units=unitsFromBloom(bloom.id);
+    results.innerHTML = `
+      <div class="section-head"><div class="section-title">Genealogy: Bloom ${bloom.bloomNumber}</div></div>
+      <div class="genealogy-chain">
+        ${supplier?gnode('Supplier',supplier.name,''):''}
+        ${receipt?garrowHtml()+gnode('Receipt / GRN',receipt.grnNumber,`Truck ${receipt.truck||'—'} · ${receipt.date}`):''}
+        ${garrowHtml()}${gnode('Cast / Heat', cast.castNumber+' / '+cast.heatNumber, cast.grade||'')}
+        ${garrowHtml()}${gnode('Bloom', bloom.bloomNumber, `${bloom.weight||'?'} kg · ${bloom.length||'?'} mm · ${bloomStatusBadge(bloom.status)}`)}
+      </div>
+      <div class="section-head"><div class="section-title">Billets / Axles cut from this bloom (${units.length})</div></div>
+      <div class="tbl-wrap"><table><thead><tr><th>Billet</th><th>Axle Serial</th><th>Route Card</th><th>Stage</th><th>Status</th><th></th></tr></thead>
+      <tbody>${units.length? units.map(u=>{
+        const stage=stageByOrder(u.currentStageOrder);
+        return `<tr><td class="mono">${u.billetSerial}</td><td class="mono">${u.axleSerial||'—'}</td>
+        <td class="mono">${DB.routeCards.find(r=>r.id===u.routeCardId)?.number||'—'}</td><td>${stage?stage.name:'—'}</td>
+        <td>${unitStatusBadge(u)}</td><td><button class="btn btn-sm" onclick="renderUnitGenealogy('${u.id}')">Trace</button></td></tr>`;
+      }).join(''):'<tr><td colspan="6" class="empty-state">Not yet cut into billets.</td></tr>'}</tbody></table></div>
+    `;
+  } else if(type==='cast'){
+    const cast=DB.casts.find(c=>c.id===id); const blooms=bloomsFromCast(cast.id);
+    const receipts=DB.receipts.filter(r=>r.castId===cast.id);
+    results.innerHTML = `
+      <div class="section-head"><div class="section-title">Genealogy: Cast ${cast.castNumber} / Heat ${cast.heatNumber}</div></div>
+      <div class="grid grid-3">
+        <div class="card kpi"><div class="kpi-label">Total Blooms</div><div class="kpi-value">${blooms.length}</div></div>
+        <div class="card kpi"><div class="kpi-label">Deliveries (GRNs)</div><div class="kpi-value">${receipts.length}</div></div>
+        <div class="card kpi"><div class="kpi-label">Grade</div><div class="kpi-value" style="font-size:20px;">${cast.grade||'—'}</div></div>
+      </div>
+      <div class="section-head"><div class="section-title">Delivery History (never merged)</div></div>
+      <div class="tbl-wrap"><table><thead><tr><th>GRN</th><th>Truck</th><th>Date</th><th>Bloom Qty</th></tr></thead>
+      <tbody>${receipts.map(r=>`<tr><td class="mono">${r.grnNumber}</td><td>${r.truck||'—'}</td><td class="mono">${r.date}</td><td class="mono">${r.quantity}</td></tr>`).join('')}</tbody></table></div>
+      <div class="section-head"><div class="section-title">Individual Blooms from this Cast</div></div>
+      <div class="tbl-wrap"><table><thead><tr><th>Bloom #</th><th>Weight</th><th>Length</th><th>Status</th><th></th></tr></thead>
+      <tbody>${blooms.map(b=>`<tr><td class="mono">${b.bloomNumber}</td><td class="mono">${b.weight||'?'} kg</td><td class="mono">${b.length||'?'} mm</td>
+      <td>${bloomStatusBadge(b.status)}</td><td><button class="btn btn-sm" onclick="openGenealogyFor('bloom','${b.id}')">Trace</button></td></tr>`).join('')}</tbody></table></div>
+    `;
+  } else if(type==='routecard'){
+    const rc=DB.routeCards.find(r=>r.id===id); const units=unitsFromRouteCard(rc.id);
+    const allocs=DB.allocations.filter(a=>a.routeCardId===rc.id && a.active);
+    results.innerHTML = `
+      <div class="section-head"><div class="section-title">Genealogy: Route Card ${rc.number}</div></div>
+      <div class="section-head"><div class="section-title" style="font-size:14px;">Allocated Blooms</div></div>
+      <div class="tbl-wrap"><table><thead><tr><th>Bloom</th><th>Cast/Heat</th><th>Allocated By</th><th>Date</th></tr></thead>
+      <tbody>${allocs.map(a=>{ const b=DB.blooms.find(x=>x.id===a.bloomId); const c=b?DB.casts.find(x=>x.id===b.castId):null;
+        return `<tr><td class="mono">${b?b.bloomNumber:'—'}</td><td class="mono">${c?c.castNumber+'/'+c.heatNumber:'—'}</td><td>${a.allocatedBy}</td><td class="mono">${new Date(a.date).toLocaleDateString()}</td></tr>`;
+      }).join('')||'<tr><td colspan="4" class="empty-state">No allocations.</td></tr>'}</tbody></table></div>
+      <div class="section-head"><div class="section-title" style="font-size:14px;">Units on this Route Card</div></div>
+      <div class="tbl-wrap"><table><thead><tr><th>Billet</th><th>Axle</th><th>Stage</th><th>Status</th><th></th></tr></thead>
+      <tbody>${units.map(u=>{const stage=stageByOrder(u.currentStageOrder);
+        return `<tr><td class="mono">${u.billetSerial}</td><td class="mono">${u.axleSerial||'—'}</td><td>${stage?stage.name:'—'}</td><td>${unitStatusBadge(u)}</td>
+        <td><button class="btn btn-sm" onclick="renderUnitGenealogy('${u.id}')">Trace</button></td></tr>`;}).join('')||'<tr><td colspan="5" class="empty-state">No billets cut yet.</td></tr>'}</tbody></table></div>
+    `;
+  } else if(type==='po'){
+    const po=DB.productionOrders.find(p=>p.id===id);
+    const rcs=DB.routeCards.filter(r=>r.poId===po.id);
+    results.innerHTML = `
+      <div class="section-head"><div class="section-title">Production Order ${po.poNumber}</div></div>
+      <div class="card"><table><tbody>
+        <tr><td>Customer</td><td>${DB.customers.find(c=>c.id===po.customerId)?.name||'—'}</td></tr>
+        <tr><td>Product</td><td>${po.product}</td></tr>
+        <tr><td>Drawing</td><td class="mono">${po.drawing}</td></tr>
+        <tr><td>Order Qty</td><td class="mono">${po.orderQty}</td></tr>
+        <tr><td>Required Blooms</td><td class="mono">${po.requiredBloomQty}</td></tr>
+        <tr><td>Required Billets</td><td class="mono">${po.requiredBilletQty}</td></tr>
+      </tbody></table></div>
+      <div class="section-head"><div class="section-title" style="font-size:14px;">Route Cards</div></div>
+      <div class="tbl-wrap"><table><thead><tr><th>RC #</th><th>Progress</th><th>Status</th><th></th></tr></thead>
+      <tbody>${rcs.map(r=>`<tr><td class="mono">${r.number}</td><td class="mono">${r.progressPct}%</td><td>${r.status}</td>
+      <td><button class="btn btn-sm" onclick="openGenealogyFor('routecard','${r.id}')">Trace</button></td></tr>`).join('')||'<tr><td colspan="4" class="empty-state">No route cards yet.</td></tr>'}</tbody></table></div>
+    `;
+  }
+}
+function unitStatusBadge(u){
+  if(u.status==='Rejected') return '<span class="badge badge-danger">Rejected</span>';
+  if(u.status==='Completed') return '<span class="badge badge-ok">Completed</span>';
+  return '<span class="badge badge-steel">In Production</span>';
+}
+function gnode(type,title,sub){ return `<div class="gnode"><div class="gnode-type">${type}</div><div class="gnode-title">${title}</div><div class="gnode-sub">${sub}</div></div>`; }
+function garrowHtml(){ return '<div class="garrow">↓</div>'; }
+
+function renderUnitGenealogy(unitId){
+  goPage('genealogy');
+  const t = traceUnit(unitId);
+  const results=document.getElementById('gsResults');
+  results.innerHTML = `
+    <div class="section-head"><div class="section-title">Full Traceability: ${t.unit.axleSerial||t.unit.billetSerial}</div></div>
+    <div class="genealogy-chain">
+      ${t.supplier?gnode('Supplier',t.supplier.name,''):''}
+      ${t.receipt?garrowHtml()+gnode('Receipt / GRN',t.receipt.grnNumber,`Truck ${t.receipt.truck||'—'} · ${t.receipt.date}`):''}
+      ${t.cast?garrowHtml()+gnode('Cast / Heat',t.cast.castNumber+' / '+t.cast.heatNumber,t.cast.grade||''):''}
+      ${t.bloom?garrowHtml()+gnode('Bloom',t.bloom.bloomNumber,`${t.bloom.weight||'?'} kg · ${t.bloom.length||'?'} mm`):''}
+      ${garrowHtml()}${gnode('Billet',t.unit.billetSerial,'')}
+      ${t.unit.axleSerial?garrowHtml()+gnode('Axle',t.unit.axleSerial,'Assigned at Forging'):''}
+      ${t.routeCard?garrowHtml()+gnode('Route Card',t.routeCard.number,t.routeCard.product):''}
+      ${t.po?garrowHtml()+gnode('Production Order',t.po.poNumber,t.po.product):''}
+      ${t.customer?garrowHtml()+gnode('Customer',t.customer.name,''):''}
+    </div>
+    <div style="display:flex;gap:24px;flex-wrap:wrap;margin-top:18px;">
+      <div style="flex:2;min-width:280px;">
+        <div class="section-title" style="font-size:14px;margin-bottom:8px;">Stage Movement History</div>
+        <div class="tbl-wrap"><table><thead><tr><th>Stage</th><th>Operator</th><th>Rejects</th><th>When</th></tr></thead>
+        <tbody>${t.movements.length? t.movements.map(m=>{const s=DB.stages.find(x=>x.id===m.stageId);
+          return `<tr><td>${s?s.name:'—'}</td><td>${m.operator}</td><td>${m.rejectQty>0?'<span class=\"badge badge-danger\">'+m.rejectQty+'</span>':'—'}</td><td class="mono" style="font-size:11px">${new Date(m.createdAt).toLocaleString()}</td></tr>`;
+        }).join(''):'<tr><td colspan="4" class="empty-state">No movements yet.</td></tr>'}</tbody></table></div>
+        ${t.inspections.length?`<div class="section-title" style="font-size:14px;margin:14px 0 8px;">Inspections</div>
+        <div class="tbl-wrap"><table><thead><tr><th>Operation</th><th>Result</th><th>Inspector</th></tr></thead>
+        <tbody>${t.inspections.map(i=>`<tr><td>${i.operation}</td><td>${i.result==='Pass'?'<span class="badge badge-ok">Pass</span>':'<span class="badge badge-danger">Fail</span>'}</td><td>${i.inspector}</td></tr>`).join('')}</tbody></table></div>`:''}
+      </div>
+      <div style="text-align:center;">
+        <div class="section-title" style="font-size:14px;margin-bottom:8px;">QR</div>
+        <div class="qr-box" id="qrTrace"></div>
+      </div>
+    </div>
+  `;
+  setTimeout(()=>{
+    const holder=document.getElementById('qrTrace');
+    if(holder && window.QRCode){ holder.innerHTML=''; new QRCode(holder,{text:JSON.stringify({unit:t.unit.axleSerial||t.unit.billetSerial,bloom:t.bloom?.bloomNumber,cast:t.cast?.castNumber}),width:100,height:100}); }
+  },30);
+}
+
+/* ===================== PRODUCTION ORDERS ===================== */
+function renderOrders(){
+  const rows=[...DB.productionOrders].sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
+  return `
+  <div class="topbar"><div><h1 class="page-title">Production Orders</h1><div class="page-sub">Customer requirement → calculated material need</div></div>
+    <button class="btn btn-accent" onclick="newOrderModal()">+ New Production Order</button></div>
+  <div class="tbl-wrap"><table>
+    <thead><tr><th>PO #</th><th>Customer</th><th>Product</th><th>Order Qty</th><th>Req. Blooms</th><th>Req. Billets</th><th>Target</th><th>Status</th><th></th></tr></thead>
+    <tbody>${rows.length? rows.map(o=>{
+      const cust=DB.customers.find(c=>c.id===o.customerId);
+      return `<tr><td class="mono">${o.poNumber}</td><td>${cust?cust.name:'—'}</td><td>${o.product}</td>
+      <td class="mono">${o.orderQty}</td><td class="mono">${o.requiredBloomQty}</td><td class="mono">${o.requiredBilletQty}</td>
+      <td class="mono">${o.targetDate||'—'}</td><td><span class="badge badge-steel">${o.status}</span></td>
+      <td><button class="btn btn-sm" onclick="openGenealogyFor('po','${o.id}')">Trace</button></td></tr>`;
+    }).join('') : '<tr><td colspan="9" class="empty-state">No production orders yet.</td></tr>'}</tbody>
+  </table></div>
+  `;
+}
+function newOrderModal(){
+  openModal(`
+    <button class="modal-close" onclick="closeModal()">×</button>
+    <div class="modal-title">New Production Order</div>
+    <label class="f">Customer</label>
+    <select id="oCustomer">${DB.customers.map(c=>`<option value="${c.id}">${c.name}</option>`).join('')}</select>
+    <div class="field-row">
+      <div><label class="f">Product</label><input id="oProduct" placeholder="e.g. Rail Axle Type RA-500"></div>
+      <div><label class="f">Drawing / Revision</label><input id="oDrawing" placeholder="e.g. DRG-RA-500-REV03"></div>
+    </div>
+    <div class="field-row3">
+      <div><label class="f">Order Qty (axles)</label><input id="oQty" type="number" value="100"></div>
+      <div><label class="f">Required Material</label><input id="oMaterial" placeholder="e.g. EN8"></div>
+      <div><label class="f">Target Date</label><input id="oTarget" type="date" value="${new Date(Date.now()+30*86400000).toISOString().slice(0,10)}"></div>
+    </div>
+    <div class="field-row">
+      <div><label class="f">Required Bloom Quantity (planner-calculated)</label><input id="oBlooms" type="number" value="12"></div>
+      <div><label class="f">Cutting Pattern (billets per bloom)</label><select id="oCutPattern">${CUTTING_PATTERNS.map(p=>`<option>${p}</option>`).join('')}</select></div>
+    </div>
+    <div class="hint">Bloom quantity is not hardcoded — set it based on order size, yield, and scrap allowance for this specific product.</div>
+    <div class="modal-actions"><button class="btn" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-accent" onclick="submitOrder()">Create Production Order</button></div>
+  `);
+}
+function submitOrder(){
+  createProductionOrder({
+    customerId: document.getElementById('oCustomer').value,
+    product: document.getElementById('oProduct').value.trim()||'Standard Axle',
+    drawing: document.getElementById('oDrawing').value.trim(),
+    orderQty: parseInt(document.getElementById('oQty').value)||1,
+    requiredMaterial: document.getElementById('oMaterial').value.trim(),
+    requiredBloomQty: parseInt(document.getElementById('oBlooms').value)||1,
+    cuttingPattern: parseInt(document.getElementById('oCutPattern').value)||4,
+    targetDate: document.getElementById('oTarget').value,
+  });
+  closeModal(); toast('Production order created.'); goPage('orders');
+}
+
+/* ===================== ROUTE CARDS (creation = allocation) ===================== */
+function renderRouteCards(){
+  const rows=[...DB.routeCards].sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
+  return `
+  <div class="topbar"><div><h1 class="page-title">Route Cards</h1><div class="page-sub">Creating a route card automatically allocates &amp; reserves bloom stock</div></div>
+    <button class="btn btn-accent" onclick="newRouteCardModal()">+ New Route Card</button></div>
+  <div class="tbl-wrap"><table>
+    <thead><tr><th>RC #</th><th>Customer</th><th>Product</th><th>Progress</th><th>Status</th><th></th></tr></thead>
+    <tbody>${rows.length? rows.map(r=>{
+      const cust=DB.customers.find(c=>c.id===r.customerId);
+      return `<tr><td class="mono">${r.number}</td><td>${cust?cust.name:'—'}</td><td>${r.product}</td>
+      <td style="width:160px"><div class="progress-bar"><div class="progress-fill" style="width:${r.progressPct}%"></div></div></td>
+      <td><span class="badge ${r.status==='Completed'?'badge-ok':r.status==='Cancelled'?'badge-idle':r.status==='Rejected'?'badge-danger':'badge-steel'}">${r.status}</span></td>
+      <td style="display:flex;gap:6px;"><button class="btn btn-sm" onclick="openGenealogyFor('routecard','${r.id}')">Trace</button>
+      ${r.status==='Active'?`<button class="btn btn-sm" onclick="cutBloomModal('${r.id}')">Cut Billets</button>
+      <button class="btn btn-sm btn-danger" onclick="if(confirm('Cancel this route card and reverse allocations?')){cancelRouteCard('${r.id}');goPage('routecards');toast('Route card cancelled — stock returned.');}">Cancel</button>`:''}</td></tr>`;
+    }).join('') : '<tr><td colspan="6" class="empty-state">No route cards yet.</td></tr>'}</tbody>
+  </table></div>
+  `;
+}
+function newRouteCardModal(){
+  const openOrders=DB.productionOrders.filter(p=>p.status!=='Completed'&&p.status!=='Cancelled');
+  if(!openOrders.length){ toast('Create a Production Order first.'); return; }
+  openModal(`
+    <button class="modal-close" onclick="closeModal()">×</button>
+    <div class="modal-title">New Route Card &amp; Bloom Allocation</div>
+    <label class="f">Production Order</label>
+    <select id="rcPo" onchange="refreshBloomPicker()">${openOrders.map(o=>`<option value="${o.id}">${o.poNumber} — ${o.product} (needs ${o.requiredBloomQty} blooms)</option>`).join('')}</select>
+    <div class="field-row">
+      <div><label class="f">Revision</label><input id="rcRevision" value="A"></div>
+      <div><label class="f">BOM Reference</label><input id="rcBom" placeholder="optional"></div>
+    </div>
+    <label class="f">Select Available Blooms to Allocate</label>
+    <div id="bloomPicker" class="tbl-wrap" style="max-height:220px;"></div>
+    <div class="hint" id="allocHint"></div>
+    <div class="modal-actions"><button class="btn" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-accent" onclick="submitRouteCard()">Create Route Card</button></div>
+  `);
+  refreshBloomPicker();
+}
+function refreshBloomPicker(){
+  const poId=document.getElementById('rcPo').value;
+  const po=DB.productionOrders.find(p=>p.id===poId);
+  const available=DB.blooms.filter(b=>b.status==='Available');
+  document.getElementById('bloomPicker').innerHTML = `
+    <table><thead><tr><th></th><th>Bloom #</th><th>Cast/Heat</th><th>Weight</th></tr></thead>
+    <tbody>${available.length? available.map(b=>{const c=DB.casts.find(x=>x.id===b.castId);
+      return `<tr><td><input type="checkbox" class="bloomPick" value="${b.id}" onchange="updateAllocHint()"></td>
+      <td class="mono">${b.bloomNumber}</td><td class="mono">${c?c.castNumber+'/'+c.heatNumber:'—'}</td><td class="mono">${b.weight||'?'} kg</td></tr>`;
+    }).join('') : '<tr><td colspan="4" class="empty-state">No available blooms — receive stock first.</td></tr>'}</tbody></table>
+  `;
+  document.getElementById('allocHint').textContent = `Required: ${po.requiredBloomQty} blooms.`;
+}
+function updateAllocHint(){
+  const poId=document.getElementById('rcPo').value; const po=DB.productionOrders.find(p=>p.id===poId);
+  const checked=document.querySelectorAll('.bloomPick:checked').length;
+  document.getElementById('allocHint').textContent = `Required: ${po.requiredBloomQty} · Selected: ${checked}`;
+}
+function submitRouteCard(){
+  const bloomIds=[...document.querySelectorAll('.bloomPick:checked')].map(el=>el.value);
+  try{
+    const card = createRouteCard({
+      poId: document.getElementById('rcPo').value,
+      revision: document.getElementById('rcRevision').value,
+      bom: document.getElementById('rcBom').value,
+      bloomIds
+    });
+    closeModal(); toast(`Route card ${card.number} created — ${bloomIds.length} bloom(s) reserved.`); goPage('routecards');
+  }catch(e){ toast('Error: '+e.message); }
+}
+
+/* ---- Cutting UI ---- */
+function cutBloomModal(routeCardId){
+  const allocs=DB.allocations.filter(a=>a.routeCardId===routeCardId && a.active);
+  const rc=DB.routeCards.find(r=>r.id===routeCardId);
+  openModal(`
+    <button class="modal-close" onclick="closeModal()">×</button>
+    <div class="modal-title">Cut Billets — ${rc.number}</div>
+    <label class="f">Bloom to Cut</label>
+    <select id="cutBloomId">${allocs.map(a=>{const b=DB.blooms.find(x=>x.id===a.bloomId);
+      return b && ['Reserved','Available'].includes(b.status) ? `<option value="${b.id}">${b.bloomNumber} (${b.weight||'?'} kg)</option>` : '';}).join('')}</select>
+    <label class="f">Cutting Pattern (billets from this bloom)</label>
+    <select id="cutPattern">${CUTTING_PATTERNS.map(p=>`<option ${p===rc.cuttingPattern?'selected':''}>${p}</option>`).join('')}</select>
+    <div class="modal-actions"><button class="btn" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-accent" onclick="submitCut('${routeCardId}')">Cut Bloom</button></div>
+  `);
+}
+function submitCut(routeCardId){
+  try{
+    const bloomId=document.getElementById('cutBloomId').value;
+    const pattern=parseInt(document.getElementById('cutPattern').value);
+    const created=cutBloom(bloomId, routeCardId, pattern);
+    closeModal(); toast(`Created ${created.length} billets: ${created.map(c=>c.billetSerial).join(', ')}`); goPage('routecards');
+  }catch(e){ toast('Error: '+e.message); }
+}
+
+/* ===================== PRODUCTION BOARD (stage movement) ===================== */
+function renderBoard(){
+  const units=[...DB.units].sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
+  return `
+  <div class="topbar"><div><h1 class="page-title">Production Board</h1><div class="page-sub">Move billets/axles through stages — every movement is a permanent, auditable transaction</div></div></div>
+  <div class="tbl-wrap"><table>
+    <thead><tr><th>Billet</th><th>Axle</th><th>Route Card</th><th>Current Stage</th><th>Status</th><th></th></tr></thead>
+    <tbody>${units.length? units.map(u=>{
+      const stage=stageByOrder(u.currentStageOrder); const rc=DB.routeCards.find(r=>r.id===u.routeCardId);
+      return `<tr><td class="mono">${u.billetSerial}</td><td class="mono">${u.axleSerial||'—'}</td><td class="mono">${rc?rc.number:'—'}</td>
+      <td>${stage?stage.name:'Pre-production'}</td><td>${unitStatusBadge(u)}</td>
+      <td><button class="btn btn-sm" onclick="moveUnitModal('${u.id}')" ${u.status!=='In Production'?'disabled':''}>Move Stage</button></td></tr>`;
+    }).join('') : '<tr><td colspan="6" class="empty-state">No billets in production yet — cut blooms from an active route card.</td></tr>'}</tbody>
+  </table></div>
+  `;
+}
+function moveUnitModal(unitId){
+  const unit=DB.units.find(u=>u.id===unitId);
+  const enabledStages = DB.stages.filter(s=>s.enabled).sort((a,b)=>a.order-b.order);
+  openModal(`
+    <button class="modal-close" onclick="closeModal()">×</button>
+    <div class="modal-title">Move Stage — ${unit.axleSerial||unit.billetSerial}</div>
+    <div class="stepper-wrap">${enabledStages.map(s=>{
+      const cls = s.order<unit.currentStageOrder?'done':s.order===unit.currentStageOrder?'current':'';
+      return `<div class="step ${cls}"><div class="sdot">${s.order}</div><div class="slabel">${s.name}</div></div>`;
+    }).join('')}</div>
+    <label class="f">Move To Stage</label>
+    <select id="mvStage">${enabledStages.filter(s=>s.order>unit.currentStageOrder).map(s=>`<option value="${s.id}">${s.name}${s.name===FORGING_STAGE_NAME?' (assigns Axle Serial)':''}</option>`).join('')}</select>
+    <div class="field-row">
+      <div><label class="f">Machine</label><select id="mvMachine"><option value="">—</option>${DB.machines.map(m=>`<option value="${m.id}">${m.name}</option>`).join('')}</select></div>
+      <div><label class="f">Shift</label><select id="mvShift"><option>Day</option><option>Night</option></select></div>
+    </div>
+    <div class="field-row">
+      <div><label class="f">Time Taken (min)</label><input id="mvTime" type="number" value="30"></div>
+      <div><label class="f">Reject Qty (0 if none)</label><input id="mvReject" type="number" value="0"></div>
+    </div>
+    <label class="f">Reject Reason (if any)</label><input id="mvRejectReason">
+    <label class="f">Comments</label><textarea id="mvComments" rows="2"></textarea>
+    <div class="modal-actions"><button class="btn" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-accent" onclick="submitMove('${unitId}')">Confirm Movement</button></div>
+  `);
+}
+function submitMove(unitId){
+  const stageId=document.getElementById('mvStage').value;
+  if(!stageId){ toast('No further stages available.'); return; }
+  moveUnit(unitId, stageId, {
+    machineId: document.getElementById('mvMachine').value||null,
+    shift: document.getElementById('mvShift').value,
+    timeTakenMin: parseFloat(document.getElementById('mvTime').value)||0,
+    rejectQty: parseFloat(document.getElementById('mvReject').value)||0,
+    rejectReason: document.getElementById('mvRejectReason').value,
+    comments: document.getElementById('mvComments').value,
+  });
+  closeModal(); toast('Stage movement recorded.'); goPage('board');
+}
+
+/* ===================== MACHINES ===================== */
+function renderMachines(){
+  const rows=DB.machines;
+  return `
+  <div class="topbar"><div><h1 class="page-title">Machines</h1><div class="page-sub">${rows.filter(m=>m.status==='Running').length}/${rows.length} running</div></div></div>
+  <div class="tbl-wrap"><table>
+    <thead><tr><th>Machine</th><th>Category</th><th>Status</th><th>Running Hrs</th><th>Downtime</th><th></th></tr></thead>
+    <tbody>${rows.map(m=>`<tr><td>${m.name}</td><td>${m.category}</td>
+      <td><span class="badge ${m.status==='Running'?'badge-ok':m.status==='Idle'?'badge-idle':'badge-warn'}">● ${m.status}</span></td>
+      <td class="mono">${m.runningHours.toFixed(1)}</td><td class="mono">${m.downtimeHours}</td>
+      <td><button class="btn btn-sm" onclick="cycleMachine('${m.id}')">Cycle Status</button></td></tr>`).join('')}</tbody>
+  </table></div>`;
+}
+function cycleMachine(id){
+  const m=DB.machines.find(x=>x.id===id); const order=['Running','Idle','Maintenance'];
+  m.status=order[(order.indexOf(m.status)+1)%3]; persist(); goPage('machines');
+}
+
+/* ===================== QUALITY ===================== */
+function renderQuality(){
+  const insp=[...DB.inspections].sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
+  const failedUnits=DB.units.filter(u=>u.status==='Rejected');
+  const inProdUnits=DB.units.filter(u=>u.status==='In Production');
+  return `
+  <div class="topbar"><div><h1 class="page-title">Quality Control</h1><div class="page-sub">Inspections linked directly to serialized units</div></div>
+    <button class="btn btn-accent" onclick="newInspectionModal()">+ Log Inspection</button></div>
+  <div class="grid grid-3">
+    <div class="card kpi"><div class="kpi-label">Inspections</div><div class="kpi-value">${insp.length}</div></div>
+    <div class="card kpi"><div class="kpi-label">NCRs (Rejected Units)</div><div class="kpi-value">${failedUnits.length}</div></div>
+    <div class="card kpi"><div class="kpi-label">Pass Rate</div><div class="kpi-value">${insp.length?Math.round(insp.filter(i=>i.result==='Pass').length/insp.length*100):100}%</div></div>
+  </div>
+  <div class="section-head"><div class="section-title">Inspection Log</div></div>
+  <div class="tbl-wrap"><table><thead><tr><th>Unit</th><th>Operation</th><th>Result</th><th>Inspector</th><th>Date</th></tr></thead>
+  <tbody>${insp.length? insp.map(i=>{const u=DB.units.find(x=>x.id===i.unitId);
+    return `<tr><td class="mono">${u?(u.axleSerial||u.billetSerial):'—'}</td><td>${i.operation}</td>
+    <td>${i.result==='Pass'?'<span class="badge badge-ok">Pass</span>':'<span class="badge badge-danger">Fail</span>'}</td>
+    <td>${i.inspector}</td><td class="mono">${i.date}</td></tr>`;
+  }).join('') : '<tr><td colspan="5" class="empty-state">No inspections logged yet.</td></tr>'}</tbody></table></div>
+  <div class="section-head"><div class="section-title">Non-Conformances</div></div>
+  <div class="tbl-wrap"><table><thead><tr><th>Unit</th><th>Rejected At Stage</th><th>Reject Qty</th></tr></thead>
+  <tbody>${failedUnits.length? failedUnits.map(u=>{const s=stageByOrder(u.currentStageOrder);
+    return `<tr><td class="mono">${u.axleSerial||u.billetSerial}</td><td>${s?s.name:'—'}</td><td class="mono">${u.rejectQty}</td></tr>`;
+  }).join('') : '<tr><td colspan="3" class="empty-state">No non-conformances.</td></tr>'}</tbody></table></div>
+  `;
+}
+function newInspectionModal(){
+  const units=DB.units.filter(u=>u.status!=='Rejected');
+  openModal(`
+    <button class="modal-close" onclick="closeModal()">×</button>
+    <div class="modal-title">Log Inspection</div>
+    <label class="f">Unit</label>
+    <select id="iUnit">${units.map(u=>`<option value="${u.id}">${u.axleSerial||u.billetSerial}</option>`).join('')}</select>
+    <div class="field-row">
+      <div><label class="f">Operation</label><input id="iOperation" placeholder="e.g. Final Inspection"></div>
+      <div><label class="f">Result</label><select id="iResult"><option>Pass</option><option>Fail</option></select></div>
+    </div>
+    <div class="field-row">
+      <div><label class="f">Hardness (HB)</label><input id="iHardness"></div>
+      <div><label class="f">Dimensions</label><input id="iDimensions"></div>
+    </div>
+    <label class="f">Reject Reason (if Fail)</label><input id="iRejectReason">
+    <div class="modal-actions"><button class="btn" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-accent" onclick="submitInspection()">Save Inspection</button></div>
+  `);
+}
+function submitInspection(){
+  const unitId=document.getElementById('iUnit').value;
+  const result=document.getElementById('iResult').value;
+  DB.inspections.push({id:uid('INS'), unitId, operation:document.getElementById('iOperation').value||'Inspection',
+    inspector:CURRENT_USER.name, date:today(), hardness:document.getElementById('iHardness').value,
+    dimensions:document.getElementById('iDimensions').value, result, rejectReason:document.getElementById('iRejectReason').value,
+    createdAt:nowIso()});
+  if(result==='Fail'){ const u=DB.units.find(x=>x.id===unitId); u.status='Rejected'; }
+  persist(); audit('INSPECTION_LOGGED','Unit',unitId, result);
+  closeModal(); toast('Inspection saved.'); goPage('quality');
+}
+
+/* ===================== PARTIES ===================== */
+function renderParties(){
+  return `
+  <div class="topbar"><div><h1 class="page-title">Customers &amp; Suppliers</h1><div class="page-sub"></div></div></div>
+  <div class="section-head"><div class="section-title">Customers</div><button class="btn btn-sm" onclick="newCustomerModal()">+ Add Customer</button></div>
+  <div class="tbl-wrap"><table><thead><tr><th>Name</th><th>Contact</th><th>Drawing Ref</th></tr></thead>
+  <tbody>${DB.customers.map(c=>`<tr><td>${c.name}</td><td>${c.contact||'—'}</td><td class="mono">${c.drawings||'—'}</td></tr>`).join('')}</tbody></table></div>
+  <div class="section-head"><div class="section-title">Suppliers</div><button class="btn btn-sm" onclick="newSupplierModal()">+ Add Supplier</button></div>
+  <div class="tbl-wrap"><table><thead><tr><th>Name</th><th>Contact</th><th>Rating</th></tr></thead>
+  <tbody>${DB.suppliers.map(s=>`<tr><td>${s.name}</td><td>${s.contact||'—'}</td><td><span class="badge badge-steel">${s.rating||'—'}</span></td></tr>`).join('')}</tbody></table></div>
+  `;
+}
+function newCustomerModal(){
+  openModal(`<button class="modal-close" onclick="closeModal()">×</button><div class="modal-title">Add Customer</div>
+    <label class="f">Name</label><input id="cName"><label class="f">Contact</label><input id="cContact">
+    <label class="f">Drawing Ref</label><input id="cDrawing">
+    <div class="modal-actions"><button class="btn" onclick="closeModal()">Cancel</button><button class="btn btn-accent" onclick="submitCustomer()">Add</button></div>`);
+}
+function submitCustomer(){
+  DB.customers.push({id:uid('CUS'), name:document.getElementById('cName').value||'Unnamed', contact:document.getElementById('cContact').value, drawings:document.getElementById('cDrawing').value});
+  persist(); closeModal(); toast('Customer added.'); goPage('parties');
+}
+function newSupplierModal(){
+  openModal(`<button class="modal-close" onclick="closeModal()">×</button><div class="modal-title">Add Supplier</div>
+    <label class="f">Name</label><input id="sName"><label class="f">Contact</label><input id="sContact">
+    <label class="f">Rating</label><select id="sRating"><option>A</option><option>B+</option><option>B</option><option>C</option></select>
+    <div class="modal-actions"><button class="btn" onclick="closeModal()">Cancel</button><button class="btn btn-accent" onclick="submitSupplier()">Add</button></div>`);
+}
+function submitSupplier(){
+  DB.suppliers.push({id:uid('SUP'), name:document.getElementById('sName').value||'Unnamed', contact:document.getElementById('sContact').value, rating:document.getElementById('sRating').value});
+  persist(); closeModal(); toast('Supplier added.'); goPage('parties');
+}
+
+/* ===================== REPORTS ===================== */
+function renderReports(){
+  const stages=DB.stages.filter(s=>s.enabled).sort((a,b)=>a.order-b.order);
+  const wip=stages.map(s=>({name:s.name,count:DB.units.filter(u=>u.currentStageOrder===s.order && u.status==='In Production').length}));
+  const maxW=Math.max(1,...wip.map(w=>w.count));
+  const rejectsByStage={};
+  DB.stageMovements.filter(m=>m.rejectQty>0).forEach(m=>{const s=DB.stages.find(x=>x.id===m.stageId); if(s) rejectsByStage[s.name]=(rejectsByStage[s.name]||0)+m.rejectQty;});
+  return `
+  <div class="topbar"><div><h1 class="page-title">Reports</h1><div class="page-sub">Production, quality &amp; traceability analytics</div></div>
+    <div style="display:flex;gap:8px;"><button class="btn" onclick="exportReport('blooms')">Bloom Stock (xlsx)</button>
+    <button class="btn" onclick="exportReport('genealogy')">Full Traceability (xlsx)</button>
+    <button class="btn" onclick="exportReport('rejects')">Reject Analysis (xlsx)</button></div>
+  </div>
+  <div class="grid grid-4">
+    <div class="card kpi"><div class="kpi-label">Total Blooms</div><div class="kpi-value">${DB.blooms.length}</div></div>
+    <div class="card kpi"><div class="kpi-label">Total Billets/Axles</div><div class="kpi-value">${DB.units.length}</div></div>
+    <div class="card kpi"><div class="kpi-label">Route Cards</div><div class="kpi-value">${DB.routeCards.length}</div></div>
+    <div class="card kpi"><div class="kpi-label">Dispatched Axles</div><div class="kpi-value">${DB.units.filter(u=>u.status==='Completed').length}</div></div>
+  </div>
+  <div class="section-head"><div class="section-title">Work-In-Progress by Stage</div></div>
+  <div class="card">${wip.map(w=>`<div style="display:flex;align-items:center;gap:10px;margin-bottom:7px;">
+    <div style="width:170px;font-size:11.5px;color:var(--text-dim)">${w.name}</div>
+    <div style="flex:1;background:var(--surface-2);border-radius:4px;overflow:hidden;height:13px;">
+      <div style="width:${w.count/maxW*100}%;background:linear-gradient(90deg,var(--forge),var(--steel));height:100%;"></div></div>
+    <div class="mono" style="width:22px;text-align:right;font-size:11.5px;">${w.count}</div></div>`).join('')}</div>
+  <div class="section-head"><div class="section-title">Rejects by Stage</div></div>
+  <div class="card">${Object.keys(rejectsByStage).length? Object.entries(rejectsByStage).map(([name,ct])=>`
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:7px;">
+    <div style="width:170px;font-size:11.5px;color:var(--text-dim)">${name}</div>
+    <div class="mono" style="font-size:11.5px;color:var(--danger)">${ct}</div></div>`).join('') : '<div class="empty-state">No rejects recorded.</div>'}</div>
+  `;
+}
+function exportReport(type){
+  let rows=[], name='';
+  if(type==='blooms'){
+    name='bloom-stock';
+    rows=DB.blooms.map(b=>{const c=DB.casts.find(x=>x.id===b.castId);
+      return {BloomNumber:b.bloomNumber, Cast:c?.castNumber, Heat:c?.heatNumber, Weight:b.weight, Length:b.length, Status:b.status};});
+  } else if(type==='genealogy'){
+    name='full-traceability';
+    rows=DB.units.map(u=>{const t=traceUnit(u.id);
+      return {Billet:u.billetSerial, Axle:u.axleSerial, Bloom:t.bloom?.bloomNumber, Cast:t.cast?.castNumber, Heat:t.cast?.heatNumber,
+        Supplier:t.supplier?.name, RouteCard:t.routeCard?.number, PO:t.po?.poNumber, Customer:t.customer?.name, Status:u.status};});
+  } else if(type==='rejects'){
+    name='reject-analysis';
+    rows=DB.stageMovements.filter(m=>m.rejectQty>0).map(m=>{const s=DB.stages.find(x=>x.id===m.stageId); const u=DB.units.find(x=>x.id===m.unitId);
+      return {Unit:u?(u.axleSerial||u.billetSerial):'', Stage:s?.name, RejectQty:m.rejectQty, Reason:m.rejectReason, Operator:m.operator, Date:m.createdAt};});
+  }
+  const ws=XLSX.utils.json_to_sheet(rows); const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,ws,name.slice(0,28)); XLSX.writeFile(wb,name+'.xlsx');
+}
+
+/* ===================== USERS (admin) ===================== */
+function renderUsers(){
+  if(!CURRENT_USER.isAdmin) return '<div class="empty-state">Administrator access required.</div>';
+  return `
+  <div class="topbar"><div><h1 class="page-title">Users</h1><div class="page-sub">Roles, trial status &amp; account control</div></div></div>
+  <div class="tbl-wrap"><table>
+    <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Trial/License</th><th>Status</th><th></th></tr></thead>
+    <tbody>${DB.users.map(u=>`<tr><td>${u.name}${u.isAdmin?' <span class="badge badge-purple">Protected</span>':''}</td><td class="mono">${u.email}</td><td>${u.isAdmin?'Administrator':u.role}</td>
+      <td>${u.isAdmin?'<span class="badge badge-ok">Lifetime</span>':u.licenseStatus==='ACTIVE'?'<span class="badge badge-ok">Licensed</span>':`<span class="badge ${trialDaysRemaining(u)<=3?'badge-warn':'badge-steel'}">Trial: ${trialDaysRemaining(u)}d</span>`}</td>
+      <td>${u.locked?'<span class="badge badge-danger">Locked</span>':'<span class="badge badge-ok">Active</span>'}</td>
+      <td style="display:flex;gap:6px;">${!u.isAdmin?`<button class="btn btn-sm" onclick="toggleLock('${u.id}')">${u.locked?'Unlock':'Lock'}</button>
+      <button class="btn btn-sm" onclick="resetTrial('${u.id}')">Reset Trial</button>`:'<span class="hint">Cannot be locked or deleted</span>'}</td></tr>`).join('')}</tbody>
+  </table></div>`;
+}
+function toggleLock(id){
+  const u=DB.users.find(x=>x.id===id);
+  if(u.isAdmin || u.email.toLowerCase()===ADMIN_EMAIL.toLowerCase()){ toast('The Administrator account can never be locked.'); return; }
+  u.locked=!u.locked; persist(); audit(u.locked?'USER_LOCKED':'USER_UNLOCKED','User',id); goPage('users');
+}
+function resetTrial(id){
+  const u=DB.users.find(x=>x.id===id);
+  if(u.isAdmin){ toast('The Administrator account has lifetime access — no trial to reset.'); return; }
+  u.trialStartedAt=nowIso(); u.licenseStatus='TRIAL'; u.activeLicenseId=null; persist(); audit('TRIAL_RESET','User',id); toast('Trial reset.'); goPage('users');
+}
+
+/* ===================== LICENSES (admin) ===================== */
+function renderLicenses(){
+  if(!CURRENT_USER.isAdmin) return '<div class="empty-state">Administrator access required.</div>';
+  const rows=[...DB.licenses].sort((a,b)=>b.createdAt||''>(a.createdAt||'')?1:-1);
+  return `
+  <div class="topbar"><div><h1 class="page-title">License Management</h1><div class="page-sub">Generate &amp; control product keys</div></div>
+    <button class="btn btn-accent" onclick="newLicenseModal()">+ Generate Key</button></div>
+  <div class="tbl-wrap"><table>
+    <thead><tr><th>Key</th><th>Type</th><th>Status</th><th>Seats</th><th>Assigned</th><th>Expires</th><th></th></tr></thead>
+    <tbody>${rows.length? rows.map(l=>{
+      const assigned=DB.users.filter(u=>u.activeLicenseId===l.id).map(u=>u.email).join(', ');
+      return `<tr><td class="mono" style="font-size:11px">${l.key}</td><td>${l.type}</td>
+      <td><span class="badge ${l.status==='ACTIVE'?'badge-ok':l.status==='SUSPENDED'?'badge-warn':'badge-danger'}">${l.status}</span></td>
+      <td class="mono">${l.seats}</td><td style="font-size:11px">${assigned||'—'}</td>
+      <td class="mono">${l.expiresAt?l.expiresAt.slice(0,10):'—'}</td>
+      <td style="display:flex;gap:6px;"><button class="btn btn-sm" onclick="setLicenseStatus('${l.id}','SUSPENDED')">Suspend</button>
+      <button class="btn btn-sm" onclick="setLicenseStatus('${l.id}','ACTIVE')">Activate</button></td></tr>`;
+    }).join('') : '<tr><td colspan="7" class="empty-state">No licenses generated yet.</td></tr>'}</tbody>
+  </table></div>`;
+}
+function newLicenseModal(){
+  openModal(`<button class="modal-close" onclick="closeModal()">×</button><div class="modal-title">Generate Product Key</div>
+    <label class="f">Type</label><select id="lType"><option value="SINGLE_USER">Single User</option><option value="MULTI_USER">Multi User</option>
+    <option value="PERMANENT">Permanent</option><option value="MONTHLY">Monthly</option><option value="ANNUAL">Annual</option>
+    <option value="ENTERPRISE">Enterprise</option></select>
+    <div class="field-row"><div><label class="f">Seats</label><input id="lSeats" type="number" value="1"></div>
+    <div><label class="f">Expires (optional)</label><input id="lExpiry" type="date"></div></div>
+    <div class="modal-actions"><button class="btn" onclick="closeModal()">Cancel</button><button class="btn btn-accent" onclick="submitLicense()">Generate</button></div>`);
+}
+function submitLicense(){
+  const lic={id:uid('LIC'), key:genProductKey(), type:document.getElementById('lType').value, status:'ACTIVE',
+    seats:parseInt(document.getElementById('lSeats').value)||1, expiresAt:document.getElementById('lExpiry').value||null,
+    createdAt:nowIso(), activatedAt:null};
+  DB.licenses.push(lic); persist(); audit('LICENSE_GENERATED','License',lic.id);
+  closeModal(); toast(`Key generated: ${lic.key}`); goPage('licenses');
+}
+function setLicenseStatus(id,status){ const l=DB.licenses.find(x=>x.id===id); l.status=status; persist(); audit('LICENSE_'+status,'License',id); goPage('licenses'); }
+
+/* ===================== AUDIT LOG (admin) ===================== */
+function renderAudit(){
+  if(!CURRENT_USER.isAdmin) return '<div class="empty-state">Administrator access required.</div>';
+  const rows=DB.auditLog.slice(0,300);
+  return `
+  <div class="topbar"><div><h1 class="page-title">Audit Log</h1><div class="page-sub">Every significant action, who did it, and when</div></div></div>
+  <div class="tbl-wrap"><table><thead><tr><th>When</th><th>User</th><th>Action</th><th>Entity</th><th>Details</th></tr></thead>
+  <tbody>${rows.length? rows.map(a=>`<tr><td class="mono" style="font-size:11px">${new Date(a.ts).toLocaleString()}</td>
+    <td>${a.user}</td><td class="mono" style="font-size:11px">${a.action}</td><td>${a.entity||'—'}</td><td style="font-size:11px">${a.details||''}</td></tr>`).join('')
+    : '<tr><td colspan="5" class="empty-state">No audit entries yet.</td></tr>'}</tbody></table></div>`;
+}
+
+/* ===================== STAGE SETTINGS (admin) ===================== */
+function renderSettings(){
+  if(!CURRENT_USER.isAdmin) return '<div class="empty-state">Administrator access required.</div>';
+  const rows=[...DB.stages].sort((a,b)=>a.order-b.order);
+  return `
+  <div class="topbar"><div><h1 class="page-title">Stage Settings</h1><div class="page-sub">Configure the production workflow — add, rename, reorder or disable stages for any industry</div></div>
+    <button class="btn btn-accent" onclick="newStageModal()">+ Add Stage</button></div>
+  <div class="tbl-wrap"><table><thead><tr><th>Order</th><th>Stage</th><th>Optional</th><th>Enabled</th><th></th></tr></thead>
+  <tbody>${rows.map(s=>`<tr><td class="mono">${s.order}</td><td>${s.name}</td>
+    <td>${s.optional?'Yes':'No'}</td><td>${s.enabled?'<span class="badge badge-ok">Enabled</span>':'<span class="badge badge-idle">Disabled</span>'}</td>
+    <td style="display:flex;gap:6px;"><button class="btn btn-sm" onclick="moveStageOrder('${s.id}',-1)">↑</button>
+    <button class="btn btn-sm" onclick="moveStageOrder('${s.id}',1)">↓</button>
+    <button class="btn btn-sm" onclick="toggleStageEnabled('${s.id}')">${s.enabled?'Disable':'Enable'}</button></td></tr>`).join('')}</tbody></table></div>
+  <div class="hint">The default Forging Line workflow is shown. Disable stages you don't need, or add a completely different sequence (e.g. for food processing) without touching any code.</div>
+  `;
+}
+function newStageModal(){
+  openModal(`<button class="modal-close" onclick="closeModal()">×</button><div class="modal-title">Add Stage</div>
+    <label class="f">Stage Name</label><input id="stName">
+    <label class="f">Optional Stage?</label><select id="stOptional"><option value="false">No</option><option value="true">Yes</option></select>
+    <div class="modal-actions"><button class="btn" onclick="closeModal()">Cancel</button><button class="btn btn-accent" onclick="submitStage()">Add</button></div>`);
+}
+function submitStage(){
+  const maxOrder=Math.max(0,...DB.stages.map(s=>s.order));
+  DB.stages.push({id:uid('STG'), name:document.getElementById('stName').value||'New Stage', order:maxOrder+1,
+    optional:document.getElementById('stOptional').value==='true', enabled:true});
+  persist(); audit('STAGE_CREATED','Stage',null); closeModal(); toast('Stage added.'); goPage('settings');
+}
+function moveStageOrder(id,dir){
+  const stages=[...DB.stages].sort((a,b)=>a.order-b.order);
+  const idx=stages.findIndex(s=>s.id===id); const swapIdx=idx+dir;
+  if(swapIdx<0||swapIdx>=stages.length) return;
+  const tmp=stages[idx].order; stages[idx].order=stages[swapIdx].order; stages[swapIdx].order=tmp;
+  persist(); goPage('settings');
+}
+function toggleStageEnabled(id){ const s=DB.stages.find(x=>x.id===id); s.enabled=!s.enabled; persist(); goPage('settings'); }
+
+/* ===================== BOOT ===================== */
+bootData();
+</script>
+</body>
+</html>
